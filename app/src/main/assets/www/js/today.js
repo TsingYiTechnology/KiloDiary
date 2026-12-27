@@ -20,7 +20,7 @@
 
     var latest = sum.latest;
     var todayRec = sum.todayRecord;
-    var status = todayRec ? '今天已记录' : '今天还未记录';
+    var status = todayRec ? '今天已记录 · ' + K.recordTime(todayRec) : '今天还未记录';
     var cta = todayRec ? '更新今日记录' : '记录今日体重';
 
     var deltaBlock;
@@ -68,38 +68,48 @@
       '</article>';
   }
 
-  function statsHtml() {
-    var pts30 = K.rangePoints('30d');
-    var change30 = pts30.length >= 2 ? K.round1(pts30[pts30.length - 1].weight - pts30[0].weight) : null;
-    var pace = K.paceInfo();
-    var latest = K.state.records[K.state.records.length - 1];
-    var bmi = K.bmiInfo(latest.weight, K.state.profile.height);
-    var changeClass = change30 == null ? '' : change30 < 0 ? ' is-good' : change30 > 0 ? ' is-warm' : '';
-    var changeText = change30 == null ? '—' : K.signed(change30, 1);
-    var paceNote = pace.enough ? '平均每周 ' + K.signed(pace.weekly, 1) + ' kg' : '多记录几天，就能看到节奏';
-    var bmiHtml = '';
-    if (bmi) {
-      bmiHtml = '' +
-        '<div class="stat-card" aria-label="身体质量指数 ' + bmi.value.toFixed(1) + '，' + bmi.category + '">' +
-          '<div class="stat-top"><span>BMI</span><span class="bmi-chip is-' + bmi.tone + '">' + bmi.category + '</span></div>' +
-          '<div class="stat-value"><span>' + bmi.value.toFixed(1) + '</span></div>' +
-          '<div class="bmi-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
-          '<p class="stat-note">身高 ' + K.state.profile.height + ' cm</p>' +
-        '</div>';
-    }
+  function bodySnapshotHtml() {
+    var records = K.state.records;
+    var latest = records[records.length - 1];
+    var previous = records.length > 1 ? records[records.length - 2] : null;
+    var profile = K.state.profile;
+    var bmi = K.bmiInfo(latest.weight, profile.height);
+    var fat = K.latestBodyFatRecord();
+    var fatInfo = K.bodyFatSummary();
+    var weightChange = previous ? K.round1(latest.weight - previous.weight) : null;
+    var weightNote = weightChange == null ? '第一笔记录' : weightChange === 0 ? '与上次持平' : '较上次 ' + K.signed(weightChange, 1) + ' kg';
+    var bmiChip = bmi ? '<span class="bmi-chip is-' + bmi.tone + '">' + bmi.category + '</span>' : '';
+    var fatValue = fat ? K.formatWeight(fat.bodyFat) + '<small>%</small>' : '<span class="body-missing">—</span>';
+    var fatSub = fatInfo.enough ? '共 ' + fatInfo.count + ' 次记录' : fat ? '首次记录' : '编辑记录时可补填';
     return '' +
-      '<section class="section" aria-labelledby="rhythmTitle">' +
+      '<section class="section" aria-labelledby="bodyTitle">' +
         '<div class="section-heading">' +
-          '<div><p class="eyebrow">YOUR RHYTHM</p><h2 id="rhythmTitle">你的节奏</h2></div>' +
-          '<button class="text-link" type="button" data-tab="trend">查看趋势 ' + K.icon('arrowUpRight', 14) + '</button>' +
+          '<div><p class="eyebrow">BODY SNAPSHOT</p><h2 id="bodyTitle">身体数据</h2></div>' +
+          '<button class="text-link" type="button" data-tab="profile">管理资料 ' + K.icon('arrowUpRight', 14) + '</button>' +
         '</div>' +
-        '<div class="bento-grid">' +
-          '<div class="stat-card" aria-label="近 30 天体重变化 ' + changeText + ' 公斤">' +
-            '<div class="stat-top"><span>近 30 天</span><span class="stat-icon">' + K.icon('trend', 17) + '</span></div>' +
-            '<div><div class="stat-value"><span class="' + changeClass.trim() + '">' + changeText + '</span><small>kg</small></div>' +
-            '<p class="stat-note">' + paceNote + '</p></div>' +
+        '<div class="body-card card" id="bodyCard" aria-label="身体数据">' +
+          '<div class="body-grid">' +
+            '<div class="body-cell">' +
+              '<div class="body-cell-head"><span class="body-label">身高</span><span class="body-hint">个人资料</span></div>' +
+              '<strong>' + profile.height + '<small>cm</small></strong>' +
+              '<span class="body-sub">在「我的」里调整</span>' +
+            '</div>' +
+            '<div class="body-cell">' +
+              '<div class="body-cell-head"><span class="body-label">体重</span></div>' +
+              '<strong>' + K.formatWeight(latest.weight) + '<small>kg</small></strong>' +
+              '<span class="body-sub">' + weightNote + '</span>' +
+            '</div>' +
+            '<div class="body-cell">' +
+              '<div class="body-cell-head"><span class="body-label">BMI</span>' + bmiChip + '</div>' +
+              '<strong>' + bmi.value.toFixed(1) + '</strong>' +
+              '<span class="body-sub">按身高 ' + profile.height + ' cm 计算</span>' +
+            '</div>' +
+            '<div class="body-cell">' +
+              '<div class="body-cell-head"><span class="body-label">体脂率</span>' + (fat ? '<span class="body-hint">' + K.formatMD(fat.date) + '</span>' : '') + '</div>' +
+              '<strong' + (fat ? '' : ' class="is-missing"') + '>' + fatValue + '</strong>' +
+              '<span class="body-sub">' + fatSub + '</span>' +
+            '</div>' +
           '</div>' +
-          bmiHtml +
         '</div>' +
       '</section>';
   }
@@ -168,7 +178,7 @@
     var sum = K.summary();
     var body = heroHtml(sum);
     if (!K.state.records.length) body += guideHtml();
-    else body += statsHtml() + previewHtml() + recentHtml();
+    else body += bodySnapshotHtml() + previewHtml() + recentHtml();
     K.$('#screen-today').innerHTML = top + intro + body + K.footerHtml('每天一点点，就很好');
   };
 })();

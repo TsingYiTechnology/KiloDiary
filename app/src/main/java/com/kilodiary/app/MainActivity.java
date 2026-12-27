@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        configureSystemBars();
+        applySystemBars(CREAM, true);
 
         webView = new WebView(this);
         webView.setBackgroundColor(CREAM);
@@ -87,24 +87,34 @@ public class MainActivity extends Activity {
         webView.loadUrl(START_URL);
     }
 
-    private void configureSystemBars() {
-        Window window = getWindow();
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
-                | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(true);
-        }
-        window.setStatusBarColor(CREAM);
-        window.setNavigationBarColor(CREAM);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setNavigationBarContrastEnforced(false);
-        }
-        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        }
-        window.getDecorView().setSystemUiVisibility(flags);
+    /**
+     * Applies the active web palette to the Android system bars. Called from
+     * onCreate and from the page's limited theme bridge whenever the user
+     * switches palette.
+     */
+    private void applySystemBars(final int color, final boolean darkIcons) {
+        runOnUiThread(() -> {
+            Window window = getWindow();
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                    | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(true);
+            }
+            window.setStatusBarColor(color);
+            window.setNavigationBarColor(color);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.setNavigationBarContrastEnforced(false);
+            }
+            int flags = darkIcons ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && darkIcons) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            window.getDecorView().setSystemUiVisibility(flags);
+            if (webView != null) {
+                webView.setBackgroundColor(color);
+            }
+        });
     }
 
     private final class KiloWebViewClient extends WebViewClient {
@@ -271,6 +281,15 @@ public class MainActivity extends Activity {
      */
     private final class NativeBridge {
         @JavascriptInterface
+        public void setSystemBars(String backgroundHex, boolean darkIcons) {
+            try {
+                applySystemBars(Color.parseColor(backgroundHex), darkIcons);
+            } catch (Exception ignored) {
+                // Keep the current system bar colour if the theme value is malformed.
+            }
+        }
+
+        @JavascriptInterface
         public String exportBackup(String requestedName, String content) {
             try {
                 String filename = sanitizeFilename(requestedName);
@@ -301,7 +320,22 @@ public class MainActivity extends Activity {
                     values.clear();
                     values.put(MediaStore.MediaColumns.IS_PENDING, 0);
                     getContentResolver().update(target, values, null, null);
-                    return "下载/KiloDiary/" + filename;
+                    // MediaStore appends " (1)" etc. when a file with the same name exists.
+                    // Read back the actual display name so the toast reports a real path.
+                    String savedName = filename;
+                    try (android.database.Cursor cursor = getContentResolver().query(
+                            target, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                        if (cursor != null && cursor.moveToFirst()) {
+                            int index = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+                            if (index >= 0) {
+                                String actual = cursor.getString(index);
+                                if (actual != null && !actual.isEmpty()) {
+                                    savedName = actual;
+                                }
+                            }
+                        }
+                    }
+                    return "下载/KiloDiary/" + savedName;
                 }
 
                 File directory = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);

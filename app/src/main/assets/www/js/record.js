@@ -2,11 +2,9 @@
   'use strict';
   var K = window.Kilo;
 
-  function defaultSlot() {
-    var h = new Date().getHours();
-    if (h < 10) return 'morning';
-    if (h < 18) return 'afternoon';
-    return 'evening';
+  function showTimePeriod(time) {
+    var label = K.$('#timePeriodLabel');
+    if (label) label.textContent = K.SLOT_LABELS[K.slotForTime(time)];
   }
 
   function showRecordError(message) {
@@ -87,12 +85,15 @@
 
     K.$('#recordId').value = record ? record.id : '';
     fillWeight(record ? record.weight : (K.state.records.length ? K.state.records[K.state.records.length - 1].weight : ''));
+    var bodyFatInput = K.$('#bodyFatInput');
+    if (bodyFatInput) bodyFatInput.value = record && record.bodyFat != null ? K.formatWeight(record.bodyFat) : '';
     var dateInput = K.$('#dateInput');
     dateInput.max = today;
     dateInput.value = date;
 
-    var slot = record ? record.slot : (date === today ? defaultSlot() : 'morning');
-    K.$$('input[name="slot"]', K.$('#recordForm')).forEach(function (input) { input.checked = input.value === slot; });
+    var timeInput = K.$('#timeInput');
+    if (timeInput) timeInput.value = record ? K.recordTime(record) : (date === today ? K.nowTime() : '07:30');
+    showTimePeriod(timeInput ? timeInput.value : '07:30');
 
     var selectedTags = record ? record.tags : [];
     K.$$('.tag-chip', K.$('#recordForm')).forEach(function (btn) {
@@ -193,7 +194,7 @@
   function deleteRecordWithUndo(id) {
     var rec = K.findById(id);
     if (!rec) return;
-    var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
+    var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, bodyFat: rec.bodyFat, time: K.recordTime(rec), slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
     var index = K.indexOfId(id);
     K.state.records.splice(index, 1);
     K.state.sample = false;
@@ -235,6 +236,19 @@
     }
     weight = K.round1(weight);
 
+    var bodyFatInput = K.$('#bodyFatInput');
+    var rawBodyFat = bodyFatInput ? String(bodyFatInput.value).replace(',', '.').trim() : '';
+    var bodyFat = null;
+    if (rawBodyFat !== '') {
+      bodyFat = Number(rawBodyFat);
+      if (!isFinite(bodyFat) || bodyFat < 3 || bodyFat > 75) {
+        showRecordError('体脂率需要在 3–75% 之间，或留空不填。');
+        if (bodyFatInput) bodyFatInput.focus();
+        return;
+      }
+      bodyFat = K.round1(bodyFat);
+    }
+
     var dateInput = K.$('#dateInput');
     var date = dateInput.value;
     var today = K.todayKey();
@@ -256,9 +270,14 @@
       return;
     }
 
-    var slotInput = K.$('input[name="slot"]:checked');
-    var slot = slotInput ? slotInput.value : 'morning';
-    if (!K.SLOT_LABELS[slot]) slot = 'morning';
+    var timeInput = K.$('#timeInput');
+    var time = timeInput ? timeInput.value : '';
+    if (!K.isValidTime(time)) {
+      showRecordError('请选择称重时间，格式为小时 : 分钟。');
+      if (timeInput) timeInput.focus();
+      return;
+    }
+    var slot = K.slotForTime(time);
     var tags = K.$$('.tag-chip.is-selected', K.$('#recordForm')).map(function (btn) { return btn.getAttribute('data-tag'); });
     var note = K.$('#noteInput').value.trim().slice(0, 60);
     var message;
@@ -266,13 +285,13 @@
     if (editingId) {
       var rec = K.findById(editingId);
       if (!rec) { showRecordError('没有找到这条记录，请关闭后重试。'); return; }
-      rec.date = date; rec.weight = weight; rec.slot = slot; rec.tags = tags; rec.note = note;
+      rec.date = date; rec.weight = weight; rec.bodyFat = bodyFat; rec.time = time; rec.slot = slot; rec.tags = tags; rec.note = note;
       message = '记录已更新';
     } else if (other) {
-      other.weight = weight; other.slot = slot; other.tags = tags; other.note = note;
+      other.weight = weight; other.bodyFat = bodyFat; other.time = time; other.slot = slot; other.tags = tags; other.note = note;
       message = '已更新当天的记录';
     } else {
-      K.state.records.push({ id: K.makeId(), date: date, weight: weight, slot: slot, tags: tags, note: note });
+      K.state.records.push({ id: K.makeId(), date: date, weight: weight, bodyFat: bodyFat, time: time, slot: slot, tags: tags, note: note });
       message = date === today ? '已记下 ' + K.formatWeight(weight) + ' kg · 今天' : '已补记 ' + K.formatCn(date, false) + ' 的记录';
     }
 
@@ -292,6 +311,8 @@
       saveRecord();
     });
     K.$('#weightInput').addEventListener('input', clearRecordError);
+    var bodyFatInputInit = K.$('#bodyFatInput');
+    if (bodyFatInputInit) bodyFatInputInit.addEventListener('input', clearRecordError);
     K.$('#dateInput').addEventListener('change', function () {
       clearRecordError();
       K.updateRecordFormMeta();
@@ -300,8 +321,7 @@
       updateNoteCount();
       clearRecordError();
     });
-    K.$$('input[name="slot"]', form).forEach(function (input) {
-      input.addEventListener('change', clearRecordError);
-    });
+    var timeInit = K.$('#timeInput');
+    if (timeInit) timeInit.addEventListener('input', function () { showTimePeriod(this.value); clearRecordError(); });
   });
 })();

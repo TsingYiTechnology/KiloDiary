@@ -76,6 +76,18 @@
       </div>
       <p class="field-hint">每天一条记录，慢慢来就好。</p>
 
+      <div class="form-group bodyfat-group">
+        <div class="label-row">
+          <label for="bodyFatInput" class="form-label">体脂率 <small>可选</small></label>
+          <span class="char-count">3–75%</span>
+        </div>
+        <div class="control-wrap">
+          <input id="bodyFatInput" name="bodyFat" class="control has-unit" type="number" inputmode="decimal" min="3" max="75" step="0.1" placeholder="例如 26.8" autocomplete="off">
+          <span class="control-unit">%</span>
+        </div>
+        <p class="field-hint">没有测量可以留空，之后随时可以补填。</p>
+      </div>
+
       <div class="form-group">
         <div class="label-row">
           <label for="dateInput" class="form-label">日期</label>
@@ -89,14 +101,14 @@
         <p id="dateHint" class="field-hint is-warning" hidden></p>
       </div>
 
-      <fieldset class="form-group">
-        <legend class="form-label">称重时段</legend>
-        <div class="slot-group">
-          <label class="slot-option"><input type="radio" name="slot" value="morning" checked><span>晨起</span></label>
-          <label class="slot-option"><input type="radio" name="slot" value="afternoon"><span>日间</span></label>
-          <label class="slot-option"><input type="radio" name="slot" value="evening"><span>睡前</span></label>
+      <div class="form-group">
+        <div class="label-row">
+          <label for="timeInput" class="form-label">称重时间 <small>小时 : 分钟</small></label>
+          <span class="time-period-badge" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="timePeriodLabel">晨起</span></span>
         </div>
-      </fieldset>
+        <input id="timeInput" name="time" type="time" class="control" step="60" required>
+        <p class="field-hint">精确到分钟；「晨起 / 日间 / 睡前」会按时间自动归类。</p>
+      </div>
 
       <div class="form-group">
         <div class="label-row">

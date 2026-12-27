@@ -16,7 +16,7 @@
   function trendAria(model, selected) {
     if (!selected) return '体重趋势图，' + model.spec.label + '，暂无记录。';
     return '体重趋势图，' + model.spec.label + '，共 ' + model.points.length + ' 条记录。当前：' +
-      K.formatCn(selected.date, false) + '，' + K.formatWeight(selected.weight) + ' 公斤，' +
+      K.formatCn(selected.date, false) + ' ' + (selected.time || '') + '，' + K.formatWeight(selected.weight) + ' 公斤，' +
       K.SLOT_LABELS[selected.slot] + '。使用左右方向键可切换记录。';
   }
   K.trendAria = trendAria;
@@ -41,8 +41,6 @@
       var on = dot.getAttribute('data-point-id') === id;
       dot.classList.toggle('is-selected', on);
       dot.setAttribute('r', on ? '5.2' : (dense ? '2.4' : '3.1'));
-      dot.setAttribute('fill', on ? '#D7F77E' : '#FCFAF4');
-      dot.setAttribute('stroke-width', on ? '2.8' : '2');
       if (dot.parentNode) dot.parentNode.appendChild(dot);
     });
     var cross = K.$('#trend-crosshair');
@@ -58,7 +56,7 @@
       var tw = K.$('#trendTipWeight');
       var tm = K.$('#trendTipMeta');
       if (tw) tw.textContent = K.formatWeight(target.weight);
-      if (tm) tm.textContent = K.formatCn(target.date, false) + ' · ' + K.SLOT_LABELS[target.slot];
+      if (tm) tm.textContent = K.formatCn(target.date, false) + ' ' + (target.time || '') + ' · ' + K.SLOT_LABELS[target.slot];
     }
     wrap.setAttribute('data-selected-id', id);
     wrap.setAttribute('aria-label', trendAria(model, target));
@@ -205,7 +203,30 @@
       '</div>';
   }
 
-  function bmiHtml(bmi, weight) {
+  function fatCardHtml() {
+    var fat = K.bodyFatSummary();
+    if (!fat.count) {
+      return '' +
+        '<div class="fat-card card is-empty">' +
+          '<div class="fat-top">' +
+            '<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value"><span class="fat-missing">—</span></div></div>' +
+            '<span class="fat-chip">暂无记录</span>' +
+          '</div>' +
+          '<p class="fat-note">还没有体脂率记录。编辑任意体重记录即可补填；没有测量时也可以留空。</p>' +
+        '</div>';
+    }
+    var chipText = fat.enough ? (fat.change === 0 ? '与首次持平' : '较首次 ' + K.signed(fat.change, 1) + ' 个百分点') : '首次记录';
+    return '' +
+      '<div class="fat-card card" aria-label="体脂率 ' + K.formatWeight(fat.latest.bodyFat) + '%">' +
+        '<div class="fat-top">' +
+          '<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value">' + K.formatWeight(fat.latest.bodyFat) + '<span>%</span></div></div>' +
+          '<span class="fat-chip">' + chipText + '</span>' +
+        '</div>' +
+        '<p class="fat-note">来自 ' + K.formatCn(fat.latest.date, false) + ' 的记录。体脂率受测量设备与时间影响，建议在相同条件下测量。</p>' +
+      '</div>';
+  }
+
+  function insightsHtml(bmi, weight) {
     if (!bmi) return '';
     var height = K.state.profile.height;
     return '' +
@@ -223,7 +244,8 @@
           '<div class="bmi-zones" aria-hidden="true"><span>偏轻<small>&lt;18.5</small></span><span>正常<small>18.5–23.9</small></span><span>超重<small>24–27.9</small></span><span>肥胖<small>≥28</small></span></div>' +
           '<p class="bmi-note">按身高 ' + height + ' cm、体重 ' + K.formatWeight(weight) + ' kg 计算，仅作一般参考。</p>' +
         '</div>' +
-        '<p class="disclaimer">BMI 不能代替专业医疗建议。体重会因水分、作息与饮食而波动，请结合长期趋势温柔地看待变化。</p>' +
+        fatCardHtml() +
+        '<p class="disclaimer">BMI 与体脂率仅作日常记录参考，不能代替专业医疗建议。体重会因水分、作息与饮食而波动，请结合长期趋势温柔地看待变化。</p>' +
       '</section>';
   }
 
@@ -259,7 +281,7 @@
     var latest = sum.latest;
 
     var html = top + intro + journeyHtml(sum) + chartCardHtml(model, spec, selected ? selected.id : null) + paceHtml(pace) +
-      '<section class="section" aria-label="时段统计">' + statsTripleHtml(model) + '</section>' + bmiHtml(K.bmiInfo(latest.weight, K.state.profile.height), latest.weight) + K.footerHtml('看见变化，也接纳波动');
+      '<section class="section" aria-label="时段统计">' + statsTripleHtml(model) + '</section>' + insightsHtml(K.bmiInfo(latest.weight, K.state.profile.height), latest.weight) + K.footerHtml('看见变化，也接纳波动');
     screen.innerHTML = html;
 
     if (model.points.length) {

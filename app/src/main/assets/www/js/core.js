@@ -15,6 +15,27 @@
   ];
   K.DEFAULT_PROFILE = { goal: 58.0, height: 165 };
 
+  K.THEMES = [
+    { id: 'cream', name: '奶油青柠', mood: '温暖 · 元气', bg: '#F6F4EC', preview: { bg: '#F6F4EC', brand: '#173F2F', accent: '#D7F77E' } },
+    { id: 'sea', name: '海盐蓝', mood: '清爽 · 安静', bg: '#EDF5F5', preview: { bg: '#EDF5F5', brand: '#123E4A', accent: '#9FE5DE' } },
+    { id: 'peach', name: '蜜桃乌龙', mood: '柔和 · 甜暖', bg: '#FAF0E8', preview: { bg: '#FAF0E8', brand: '#5B2D2A', accent: '#F7C6AC' } },
+    { id: 'mist', name: '雾紫', mood: '松弛 · 浪漫', bg: '#F3EFF8', preview: { bg: '#F3EFF8', brand: '#3E2C64', accent: '#DCC9FF' } }
+  ];
+  K.getTheme = function (id) {
+    for (var i = 0; i < K.THEMES.length; i++) { if (K.THEMES[i].id === id) return K.THEMES[i]; }
+    return K.THEMES[0];
+  };
+  K.applyTheme = function (themeId) {
+    var theme = K.getTheme(themeId);
+    document.documentElement.setAttribute('data-theme', theme.id);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme.bg);
+    if (window.KiloNative && typeof window.KiloNative.setSystemBars === 'function') {
+      try { window.KiloNative.setSystemBars(theme.bg, true); } catch (error) {}
+    }
+    return theme;
+  };
+
   /* Historical sample weighing points: [days ago, kg, slot, tags, note]. */
   K.SEED_POINTS = [
     [60, 65.4, 'morning', ['空腹'], '开始记录的第一天，慢慢来。'],
@@ -123,6 +144,24 @@
     return (0).toFixed(d);
   };
   K.round1 = function (v) { return Math.round(v * 10) / 10; };
+  K.isValidTime = function (time) { return typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time); };
+  K.minutesToTime = function (total) {
+    var mins = ((Math.round(total) % 1440) + 1440) % 1440;
+    return K.pad2(Math.floor(mins / 60)) + ':' + K.pad2(mins % 60);
+  };
+  K.timeForSlot = function (slot) { return slot === 'morning' ? '07:30' : slot === 'afternoon' ? '13:30' : '21:30'; };
+  K.slotForTime = function (time) {
+    var hour = Number(String(time).split(':')[0]);
+    return hour < 10 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+  };
+  K.nowTime = function () { var d = new Date(); return K.pad2(d.getHours()) + ':' + K.pad2(d.getMinutes()); };
+  K.recordTime = function (record) { return K.isValidTime(record && record.time) ? record.time : K.timeForSlot(record ? record.slot : 'morning'); };
+  K.seedTime = function (slot, index) {
+    var base = slot === 'morning' ? 7 * 60 + 10 : slot === 'afternoon' ? 13 * 60 + 15 : 21 * 60 + 5;
+    var step = slot === 'morning' ? 7 : slot === 'afternoon' ? 11 : 13;
+    var span = slot === 'morning' ? 35 : slot === 'afternoon' ? 55 : 49;
+    return K.minutesToTime(base + ((index * step) % span));
+  };
   K.sortRecords = function () {
     K.state.records.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   };
@@ -140,11 +179,21 @@
     var weight = Number(raw.weight);
     if (!isFinite(weight) || weight < 30 || weight > 300) return null;
     weight = K.round1(weight);
-    var slot = K.SLOT_LABELS[raw.slot] ? raw.slot : 'morning';
+    var bodyFat = null;
+    if (raw.bodyFat !== undefined && raw.bodyFat !== null && raw.bodyFat !== '') {
+      var fat = Number(raw.bodyFat);
+      if (isFinite(fat)) {
+        fat = K.round1(fat);
+        if (fat >= 3 && fat <= 75) bodyFat = fat;
+      }
+    }
+    var legacySlot = K.SLOT_LABELS[raw.slot] ? raw.slot : 'morning';
+    var time = K.isValidTime(raw.time) ? raw.time : K.timeForSlot(legacySlot);
+    var slot = K.slotForTime(time);
     var tags = Array.isArray(raw.tags) ? raw.tags.filter(function (t) { return typeof t === 'string' && K.TAGS.indexOf(t) !== -1; }).slice(0, 5) : [];
     var note = typeof raw.note === 'string' ? raw.note.slice(0, 60) : '';
     var id = typeof raw.id === 'string' && raw.id.length >= 1 && raw.id.length <= 80 ? raw.id : K.makeId();
-    return { id: id, date: raw.date, weight: weight, slot: slot, tags: tags, note: note };
+    return { id: id, date: raw.date, weight: weight, bodyFat: bodyFat, time: time, slot: slot, tags: tags, note: note };
   };
 
   K.normalizeProfile = function (raw) {
@@ -169,17 +218,30 @@
       if (seen[r.id]) r.id = K.makeId();
       seen[r.id] = true;
     });
-    return { schema: 1, records: records, profile: K.normalizeProfile(raw.profile), sample: Boolean(raw.sample) };
+    var themeId = raw.appearance && raw.appearance.themeId;
+    if (!themeId && typeof raw.theme === 'string') themeId = raw.theme;
+    if (!K.THEMES.some(function (t) { return t.id === themeId; })) themeId = 'cream';
+    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: { themeId: themeId }, sample: Boolean(raw.sample) };
+  };
+
+  K.seedBodyFat = function (daysAgo, index) {
+    var start = 29.8, end = 26.7;
+    var progress = Math.max(0, Math.min(1, (60 - daysAgo) / 59));
+    var wobble = [0, 0.1, -0.1, 0.1, -0.1, 0.1][index % 6];
+    return K.round1(start - (start - end) * progress + wobble);
   };
 
   K.createSeedRecords = function () {
     var today = K.todayKey();
     return K.SEED_POINTS.map(function (p, i) {
+      var time = K.seedTime(p[2], i);
       return {
         id: 'seed-' + K.pad2(i + 1),
         date: K.addDays(today, -p[0]),
         weight: p[1],
-        slot: p[2],
+        bodyFat: K.seedBodyFat(p[0], i),
+        time: time,
+        slot: K.slotForTime(time),
         tags: p[3].slice(),
         note: p[4] || ''
       };
@@ -187,7 +249,7 @@
   };
 
   K.createDefaultState = function () {
-    return { schema: 1, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, sample: true };
+    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true };
   };
 
   K.loadState = function () {
@@ -195,7 +257,9 @@
       var raw = window.localStorage.getItem(K.STORE_KEY);
       if (raw) {
         var normalized = K.normalizeState(JSON.parse(raw));
-        if (normalized) return normalized;
+        // Pristine demo data from before body-fat/time existed is upgraded in place.
+        // Any user edit sets sample=false, so personal records are never rewritten.
+        if (normalized && !(normalized.sample && normalized.records.some(function (r) { return r.bodyFat == null; }))) return normalized;
       }
     } catch (error) { /* First run or storage disabled: fall through to demo data. */ }
     var fresh = K.createDefaultState();
@@ -297,6 +361,21 @@
     else if (rounded < 28) { category = '超重'; tone = 'high'; }
     else { category = '肥胖'; tone = 'high'; }
     return { value: rounded, category: category, tone: tone, pct: Math.max(0, Math.min(100, (rounded - 16) / 16 * 100)) };
+  };
+
+  K.latestBodyFatRecord = function () {
+    var list = K.state.records;
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (list[i].bodyFat != null) return list[i];
+    }
+    return null;
+  };
+
+  K.bodyFatSummary = function () {
+    var list = K.state.records.filter(function (r) { return r.bodyFat != null; });
+    if (!list.length) return { enough: false, latest: null, first: null, change: null, count: 0 };
+    var first = list[0], latest = list[list.length - 1];
+    return { enough: list.length >= 2, latest: latest, first: first, change: K.round1(latest.bodyFat - first.bodyFat), count: list.length };
   };
 
   K.paceInfo = function () {
@@ -415,7 +494,7 @@
     model.points = pts.map(function (r) {
       var n = K.dayNum(r.date);
       return {
-        id: r.id, date: r.date, weight: r.weight, slot: r.slot,
+        id: r.id, date: r.date, weight: r.weight, time: r.time, slot: r.slot,
         x: left + ((n - startN) / span) * plotW,
         y: top + ((best.max - r.weight) / (best.max - best.min)) * plotH
       };
@@ -445,28 +524,28 @@
     var dense = model.points.length > 26;
     var parts = [];
     parts.push('<svg viewBox="0 0 ' + model.W + ' ' + model.H + '" aria-hidden="true" focusable="false">');
-    parts.push('<defs><linearGradient id="' + prefix + '-area" x1="0" y1="' + model.top + '" x2="0" y2="' + model.plotBottom + '" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9BC683" stop-opacity="0.38"/><stop offset="1" stop-color="#9BC683" stop-opacity="0"/></linearGradient></defs>');
+    parts.push('<defs><linearGradient id="' + prefix + '-area" x1="0" y1="' + model.top + '" x2="0" y2="' + model.plotBottom + '" gradientUnits="userSpaceOnUse"><stop offset="0" class="chart-area-stop"/><stop offset="1" class="chart-area-stop is-end"/></linearGradient></defs>');
     model.ticks.forEach(function (t) {
-      parts.push('<line x1="' + model.left + '" y1="' + t.y.toFixed(2) + '" x2="' + (model.left + model.plotW) + '" y2="' + t.y.toFixed(2) + '" stroke="#E5E7DC" stroke-width="1"/>');
-      parts.push('<text x="' + (model.left - 9) + '" y="' + (t.y + 3.5).toFixed(2) + '" text-anchor="end" font-size="10.5" fill="#808B82">' + t.label + '</text>');
+      parts.push('<line x1="' + model.left + '" y1="' + t.y.toFixed(2) + '" x2="' + (model.left + model.plotW) + '" y2="' + t.y.toFixed(2) + '" class="chart-gridline" stroke-width="1"/>');
+      parts.push('<text x="' + (model.left - 9) + '" y="' + (t.y + 3.5).toFixed(2) + '" text-anchor="end" font-size="10.5" class="chart-tick">' + t.label + '</text>');
     });
     if (model.goalY != null) {
-      parts.push('<line x1="' + model.left + '" y1="' + model.goalY.toFixed(2) + '" x2="' + (model.left + model.plotW) + '" y2="' + model.goalY.toFixed(2) + '" stroke="#6F9066" stroke-width="1.2" stroke-dasharray="4 5"/>');
-      parts.push('<text x="' + (model.left + model.plotW) + '" y="' + (model.goalY - 6).toFixed(2) + '" text-anchor="end" font-size="10" fill="#61805A">目标 ' + K.formatWeight(model.goal) + '</text>');
+      parts.push('<line x1="' + model.left + '" y1="' + model.goalY.toFixed(2) + '" x2="' + (model.left + model.plotW) + '" y2="' + model.goalY.toFixed(2) + '" class="chart-goal-line" stroke-width="1.2" stroke-dasharray="4 5"/>');
+      parts.push('<text x="' + (model.left + model.plotW) + '" y="' + (model.goalY - 6).toFixed(2) + '" text-anchor="end" font-size="10" class="chart-goal-label">目标 ' + K.formatWeight(model.goal) + '</text>');
     }
     if (model.areaPath) parts.push('<path d="' + model.areaPath + '" fill="url(#' + prefix + '-area)"/>');
     if (model.points.length >= 2) {
-      parts.push('<path class="chart-line" d="' + model.linePath + '" fill="none" stroke="#28553E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>');
+      parts.push('<path class="chart-line" d="' + model.linePath + '" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>');
     }
-    parts.push('<line id="' + prefix + '-crosshair" x1="' + selected.x.toFixed(2) + '" y1="' + (model.top + 2) + '" x2="' + selected.x.toFixed(2) + '" y2="' + model.plotBottom + '" stroke="#9CAF9E" stroke-width="1" stroke-dasharray="3 4"/>');
+    parts.push('<line id="' + prefix + '-crosshair" x1="' + selected.x.toFixed(2) + '" y1="' + (model.top + 2) + '" x2="' + selected.x.toFixed(2) + '" y2="' + model.plotBottom + '" class="chart-crosshair" stroke-width="1" stroke-dasharray="3 4"/>');
     model.xTicks.forEach(function (t) {
-      parts.push('<text x="' + t.x.toFixed(2) + '" y="' + (model.H - 9) + '" text-anchor="' + t.anchor + '" font-size="10.5" fill="#808B82">' + t.label + '</text>');
+      parts.push('<text x="' + t.x.toFixed(2) + '" y="' + (model.H - 9) + '" text-anchor="' + t.anchor + '" font-size="10.5" class="chart-tick">' + t.label + '</text>');
     });
     model.points.forEach(function (p) {
       if (p.id === selected.id) return;
-      parts.push('<circle class="chart-point" data-point-id="' + K.esc(p.id) + '" cx="' + p.x.toFixed(2) + '" cy="' + p.y.toFixed(2) + '" r="' + (dense ? 2.4 : 3.1) + '" fill="#FCFAF4" stroke="#28553E" stroke-width="2"/>');
+      parts.push('<circle class="chart-point" data-point-id="' + K.esc(p.id) + '" cx="' + p.x.toFixed(2) + '" cy="' + p.y.toFixed(2) + '" r="' + (dense ? 2.4 : 3.1) + '"/>');
     });
-    parts.push('<circle class="chart-point is-selected" data-point-id="' + K.esc(selected.id) + '" cx="' + selected.x.toFixed(2) + '" cy="' + selected.y.toFixed(2) + '" r="5.2" fill="#D7F77E" stroke="#28553E" stroke-width="2.8"/>');
+    parts.push('<circle class="chart-point is-selected" data-point-id="' + K.esc(selected.id) + '" cx="' + selected.x.toFixed(2) + '" cy="' + selected.y.toFixed(2) + '" r="5.2"/>');
     parts.push('</svg>');
     return parts.join('');
   };
@@ -493,11 +572,11 @@
     var last = pts[pts.length - 1];
     var out = [];
     out.push('<svg class="mini-chart" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true" focusable="false">');
-    out.push('<defs><linearGradient id="mini-area" x1="0" y1="' + top + '" x2="0" y2="' + (top + plotH) + '" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A4CE8F" stop-opacity="0.48"/><stop offset="1" stop-color="#A4CE8F" stop-opacity="0"/></linearGradient></defs>');
+    out.push('<defs><linearGradient id="mini-area" x1="0" y1="' + top + '" x2="0" y2="' + (top + plotH) + '" gradientUnits="userSpaceOnUse"><stop offset="0" class="chart-area-stop"/><stop offset="1" class="chart-area-stop is-end"/></linearGradient></defs>');
     if (area) out.push('<path d="' + area + '" fill="url(#mini-area)"/>');
-    if (pts.length >= 2) out.push('<path class="chart-line" d="' + line + '" fill="none" stroke="#28553E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>');
-    out.push('<circle cx="' + last.x.toFixed(2) + '" cy="' + last.y.toFixed(2) + '" r="9" fill="#28553E" fill-opacity="0.1"/>');
-    out.push('<circle cx="' + last.x.toFixed(2) + '" cy="' + last.y.toFixed(2) + '" r="4.6" fill="#D7F77E" stroke="#28553E" stroke-width="2.4"/>');
+    if (pts.length >= 2) out.push('<path class="chart-line" d="' + line + '" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/>');
+    out.push('<circle class="mini-halo" cx="' + last.x.toFixed(2) + '" cy="' + last.y.toFixed(2) + '" r="9"/>');
+    out.push('<circle class="mini-dot" cx="' + last.x.toFixed(2) + '" cy="' + last.y.toFixed(2) + '" r="4.6"/>');
     out.push('</svg>');
     return out.join('');
   };
@@ -651,6 +730,7 @@
   };
 
   K.renderAll = function () {
+    K.applyTheme(K.state.appearance && K.state.appearance.themeId);
     K.renderTab('today');
     K.renderTab('trend');
     K.renderTab('history');
@@ -692,7 +772,6 @@
           '<span class="brand-mark">' + K.icon('trend', 19) + '</span>' +
           '<span class="brand-word">Kilo<span>Diary</span></span>' +
         '</button>' +
-        '<button class="icon-btn" type="button" data-tab="profile" aria-label="打开我的设置">' + K.icon('sliders', 20) + '</button>' +
       '</header>';
   };
 
@@ -707,14 +786,15 @@
     var deltaClass = delta == null ? 'is-flat' : delta < 0 ? 'is-down' : delta > 0 ? 'is-up' : 'is-flat';
     var deltaText = delta == null ? '首条' : delta === 0 ? '持平' : (delta < 0 ? '↓' : '↑') + ' ' + Math.abs(delta).toFixed(1);
     var tags = record.tags.slice(0, 2).map(function (t) { return '<span class="tag-mini">' + K.esc(t) + '</span>'; }).join('');
+    var fatChip = record.bodyFat != null ? '<span class="record-fat">体脂 ' + K.formatWeight(record.bodyFat) + '%</span>' : '';
     var d = K.parseYmd(record.date);
     var note = record.note ? '<span class="record-note">' + K.esc(record.note) + '</span>' : '';
-    var aria = K.formatCn(record.date) + '，' + K.SLOT_LABELS[record.slot] + '，' + K.formatWeight(record.weight) + ' 公斤' + (delta == null ? '' : '，较上次' + (delta === 0 ? '持平' : (delta < 0 ? '下降 ' : '上升 ') + Math.abs(delta).toFixed(1) + ' 公斤')) + '，点击编辑';
+    var aria = K.formatCn(record.date) + '，' + K.recordTime(record) + ' ' + K.SLOT_LABELS[record.slot] + '，' + K.formatWeight(record.weight) + ' 公斤' + (record.bodyFat != null ? '，体脂率 ' + K.formatWeight(record.bodyFat) + '%' : '') + (delta == null ? '' : '，较上次' + (delta === 0 ? '持平' : (delta < 0 ? '下降 ' : '上升 ') + Math.abs(delta).toFixed(1) + ' 公斤')) + '，点击编辑';
     return '' +
       '<button type="button" class="record-row" data-action="open-record" data-record-id="' + K.esc(record.id) + '" aria-label="' + K.esc(aria) + '">' +
         '<span class="record-date"><strong>' + d.getDate() + '</strong><small>' + K.weekdayShort(record.date) + '</small></span>' +
         '<span class="record-body">' +
-          '<span class="record-meta"><span class="record-slot">' + K.SLOT_LABELS[record.slot] + '</span>' + tags + '</span>' +
+          '<span class="record-meta"><span class="record-slot">' + K.recordTime(record) + ' · ' + K.SLOT_LABELS[record.slot] + '</span>' + fatChip + tags + '</span>' +
           note +
         '</span>' +
         '<span class="record-weight"><strong>' + K.formatWeight(record.weight) + '<small>kg</small></strong><span class="row-delta ' + deltaClass + '">' + deltaText + '</span></span>' +

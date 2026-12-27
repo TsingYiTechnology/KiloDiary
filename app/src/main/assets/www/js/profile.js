@@ -83,14 +83,22 @@
   }
 
   function buildBackup() {
+    var height = K.state.profile.height;
     return {
       app: 'KiloDiary',
-      schema: 1,
+      schema: 2,
       exportedAt: new Date().toISOString(),
-      profile: { goal: K.state.profile.goal, height: K.state.profile.height },
+      profile: { goal: K.state.profile.goal, height: height },
+      appearance: { themeId: K.state.appearance.themeId },
       sample: Boolean(K.state.sample),
       records: K.state.records.map(function (r) {
-        return { id: r.id, date: r.date, weight: r.weight, slot: r.slot, tags: r.tags.slice(), note: r.note };
+        var bmi = K.bmiInfo(r.weight, height);
+        return {
+          id: r.id, date: r.date, weight: r.weight, time: K.recordTime(r),
+          bodyFat: r.bodyFat == null ? null : r.bodyFat,
+          bmi: bmi ? bmi.value : null,
+          slot: r.slot, tags: r.tags.slice(), note: r.note
+        };
       })
     };
   }
@@ -102,7 +110,7 @@
     catch (error) { return { error: '文件不是有效的 JSON。' }; }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { error: '备份结构不正确。' };
     if (payload.app !== 'KiloDiary') return { error: '这不是 KiloDiary 的备份文件。' };
-    if (payload.schema !== 1) return { error: '这份备份的版本暂不支持。' };
+    if (payload.schema !== 1 && payload.schema !== 2) return { error: '这份备份的版本暂不支持。' };
     if (!payload.profile || typeof payload.profile !== 'object') return { error: '备份中缺少个人目标信息。' };
     var goal = Number(payload.profile.goal), height = Number(payload.profile.height);
     if (!isFinite(goal) || goal < 30 || goal > 300) return { error: '备份中的目标体重超出有效范围。' };
@@ -114,6 +122,12 @@
       var raw = payload.records[i];
       if (!raw || typeof raw !== 'object') return { error: '第 ' + (i + 1) + ' 条记录格式不正确。' };
       if (raw.slot != null && !K.SLOT_LABELS[raw.slot]) return { error: '第 ' + (i + 1) + ' 条记录的称重时段无效。' };
+      if (raw.time !== undefined && raw.time !== null && !K.isValidTime(raw.time)) return { error: '第 ' + (i + 1) + ' 条记录的称重时间无效。' };
+      if (raw.bodyFat !== undefined && raw.bodyFat !== null) {
+        if (typeof raw.bodyFat !== 'number' || !isFinite(raw.bodyFat) || raw.bodyFat < 3 || raw.bodyFat > 75) {
+          return { error: '第 ' + (i + 1) + ' 条记录的体脂率无效。' };
+        }
+      }
       if (!Array.isArray(raw.tags) || raw.tags.some(function (t) { return typeof t !== 'string' || K.TAGS.indexOf(t) === -1; })) {
         return { error: '第 ' + (i + 1) + ' 条记录的标签无效。' };
       }
@@ -126,7 +140,14 @@
       records.push(normalized);
     }
     records.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    return { data: { schema: 1, records: records, profile: { goal: K.round1(goal), height: Math.round(height) }, sample: false } };
+    var themeId = null;
+    if (payload.appearance !== undefined && payload.appearance !== null) {
+      if (typeof payload.appearance !== 'object' || typeof payload.appearance.themeId !== 'string' || !K.THEMES.some(function (t) { return t.id === payload.appearance.themeId; })) {
+        return { error: '备份中的配色主题无效。' };
+      }
+      themeId = payload.appearance.themeId;
+    }
+    return { data: { schema: 2, records: records, profile: { goal: K.round1(goal), height: Math.round(height) }, sample: false, appearance: themeId ? { themeId: themeId } : null } };
   }
   K.validateBackup = parseBackup;
 
@@ -160,6 +181,7 @@
   function applyImport(data) {
     K.state.records = data.records;
     K.state.profile = data.profile;
+    if (data.appearance && data.appearance.themeId) K.state.appearance = { themeId: data.appearance.themeId };
     K.state.sample = false;
     K.sortRecords();
     K.persist();
@@ -182,7 +204,7 @@
       var count = result.data.records.length;
       K.openConfirm({
         title: '导入这份备份？',
-        message: '包含 ' + count + ' 条记录。导入后会替换当前全部数据和目标设置。',
+        message: '包含 ' + count + ' 条记录。导入后会替换当前全部数据、目标' + (result.data.appearance ? '与配色设置' : '设置') + '。',
         confirmText: '导入并替换',
         cancelText: '取消',
         tone: 'primary',
@@ -208,6 +230,15 @@
     else if (sum.toward >= 0) goalCopy = '已向目标前进 ' + Math.abs(sum.toward).toFixed(1) + ' kg，继续按自己的节奏走。';
     else goalCopy = '目标还在前方，不急，我们慢慢来。';
     var targetBmiText = targetBmi ? targetBmi.value.toFixed(1) : '—';
+    var currentTheme = K.getTheme(K.state.appearance.themeId);
+    var themeOptions = K.THEMES.map(function (t) {
+      var on = t.id === currentTheme.id;
+      return '<button class="theme-option' + (on ? ' is-active' : '') + '" type="button" data-action="set-theme" data-theme-id="' + t.id + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + K.esc('使用' + t.name + '配色' + (on ? '（当前）' : '')) + '" style="--tp-bg:' + t.preview.bg + ';--tp-brand:' + t.preview.brand + ';--tp-accent:' + t.preview.accent + ';">' +
+        '<span class="theme-preview" aria-hidden="true"></span>' +
+        '<span class="theme-info"><strong>' + t.name + '</strong><small>' + t.mood + '</small></span>' +
+        '<span class="theme-check" aria-hidden="true">' + K.icon('check', 13) + '</span>' +
+      '</button>';
+    }).join('');
 
     var html = K.topbarHtml() +
       '<section class="intro" aria-labelledby="profileTitle">' +
@@ -219,6 +250,14 @@
         '<div class="profile-avatar">' + K.icon('leaf', 23) + '</div>' +
         '<div class="profile-copy"><p class="eyebrow">LOCAL PROFILE</p><h2>KiloDiary 体验档案</h2><p>' + profileCopy + '</p></div>' +
         '<span class="profile-chip">' + chip + '</span>' +
+      '</section>' +
+      '<section class="card theme-card" aria-labelledby="themeHeading">' +
+        '<div class="section-heading">' +
+          '<div><p class="eyebrow">APPEARANCE</p><h2 id="themeHeading">配色主题</h2></div>' +
+          '<span class="theme-current" id="currentThemeName">' + currentTheme.name + '</span>' +
+        '</div>' +
+        '<p class="theme-copy">选一套喜欢的颜色，立即生效，并记为你的默认配色。</p>' +
+        '<div class="theme-grid" role="group" aria-label="选择配色主题">' + themeOptions + '</div>' +
       '</section>' +
       '<section class="card goal-card" aria-labelledby="goalHeading">' +
         '<div class="section-heading">' +
@@ -261,6 +300,19 @@
   };
 
   K.ui.actions['edit-profile'] = function () { K.openProfileSheet(); };
+  K.ui.actions['set-theme'] = function (el) {
+    var id = el.getAttribute('data-theme-id');
+    var theme = K.getTheme(id);
+    if (!theme || theme.id !== id) return;
+    if (K.state.appearance.themeId === id) { K.toast('正在使用「' + theme.name + '」配色'); return; }
+    K.state.appearance.themeId = id;
+    K.persist();
+    K.applyTheme(id);
+    K.renderProfile();
+    var active = K.$('.theme-option.is-active');
+    if (active) { try { active.focus({ preventScroll: true }); } catch (error) { active.focus(); } }
+    K.toast('已切换配色：' + theme.name);
+  };
   K.ui.actions['export-backup'] = function () { exportBackup(); };
   K.ui.actions['import-backup'] = function () {
     var input = K.$('#importInput');
@@ -269,7 +321,7 @@
   K.ui.actions['reset-demo'] = function () {
     K.openConfirm({
       title: '恢复演示数据？',
-      message: '当前全部记录、目标与身高都会被内置的 ' + K.SEED_POINTS.length + ' 条示例记录替换。',
+      message: '当前全部记录、目标、身高与配色都会被内置的 ' + K.SEED_POINTS.length + ' 条示例记录替换。',
       confirmText: '恢复演示数据',
       cancelText: '取消',
       tone: 'primary',
@@ -293,7 +345,7 @@
     if (!count) { K.toast('还没有可以清空的记录'); return; }
     K.openConfirm({
       title: '清空全部记录？',
-      message: '这会删除本机上的 ' + count + ' 条体重记录，且无法恢复。身高与目标会保留；建议先导出备份。',
+      message: '这会删除本机上的 ' + count + ' 条体重记录，且无法恢复。身高、目标与配色会保留；建议先导出备份。',
       confirmText: '清空全部记录',
       cancelText: '取消',
       tone: 'danger',
