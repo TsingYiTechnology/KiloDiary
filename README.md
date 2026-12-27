@@ -4,7 +4,9 @@
 
 > 源代码仓库：[github.com/TsingYiTechnology/KiloDiary](https://github.com/TsingYiTechnology/KiloDiary)，应用内「我的」页尾也标注了地址。
 >
-> 更新日志：[CHANGELOG.md](CHANGELOG.md) · 正式版：[v1.0.1 Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.0.1)
+> 更新日志：[CHANGELOG.md](CHANGELOG.md) · 线上正式版：[v1.0.1 Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.0.1)
+>
+> 当前 `main` 已准备 `1.1.0`（versionCode 3）多指标与趋势升级，**尚未发布**；按约定需所有者亲自确认后才会创建 tag / Release。
 
 <img src="docs/screenshots/android-today.png" alt="KiloDiary 在 Android 模拟器中的首页" width="360">
 
@@ -122,6 +124,7 @@ KiloDiary/
 │  ├─ e2e.mjs · clean-e2e.mjs · i18n-e2e.mjs     # 浏览器端到端验收（开发样例 / clean / 双语）
 │  ├─ feature-e2e.mjs                            # 本轮新功能验收（紧凑存储 / 可选时间 / 日期选择 / 文字动效）
 │  ├─ precision-e2e.mjs                          # 体重 2 位显示 / 4 位存储与计算精度验收
+│  ├─ metrics-e2e.mjs                            # 多指标录入 / 曲线 / 体脂三公式与手动值优先验收
 │  └─ android-e2e.mjs · android-clean-e2e.mjs    # Android WebView / 原生集成验收（开发样例 / clean）
 ├─ docs/PORTABILITY.md                           # 跨平台移植性评估（仅评估，未移植）
 ├─ docs/screenshots/                             # 浏览器与 Android 模拟器截图
@@ -166,11 +169,12 @@ node scripts/serve.mjs 8765
 
 | 验收 | 命令 | 结果 |
 | --- | --- | --- |
-| 浏览器 E2E · 开发样例基线 | `node scripts/e2e.mjs`（Edge headless CDP :9222） | **245 项通过**，无未捕获异常 / 控制台错误 |
+| 浏览器 E2E · 开发样例基线 | `node scripts/e2e.mjs`（Edge headless CDP :9222） | **250 项通过**，无未捕获异常 / 控制台错误 |
 | 浏览器 E2E · clean | `node scripts/clean-e2e.mjs`（同一 CDP 端口，注入 clean 标记） | **41 项通过**，无未捕获异常 / 控制台错误 |
 | 浏览器 E2E · 双语 | `node scripts/i18n-e2e.mjs`（Edge headless CDP :9222） | **108 项通过**，英文页面无中文 UI 残留，无未捕获异常 / 控制台错误 |
 | 浏览器 E2E · 新功能 | `node scripts/feature-e2e.mjs`（Edge headless CDP :9222） | **97 项通过**，覆盖紧凑存储、旧态迁移、四页文字动效、日期选择器、未知时间与英文表单 |
 | 浏览器 E2E · 精度 | `node scripts/precision-e2e.mjs`（Edge headless CDP :9222） | **33 项通过**，覆盖体重两位显示、四位录入/存储/计算与备份 round-trip |
+| 浏览器 E2E · 多指标 | `node scripts/metrics-e2e.mjs`（Edge headless CDP :9222） | **39 项通过**，覆盖无体重记录、独立指标录入、BMI/身高/腰围/体脂曲线、三估算公式与手动值优先 |
 | Android E2E · 开发样例基线 | `node scripts/android-e2e.mjs`（模拟器 WebView CDP :9333） | **60 项通过**，无未捕获 JS 异常 |
 | Android E2E · clean | `node scripts/android-clean-e2e.mjs`（自动安装 clean APK） | **30 项通过**，无未捕获 JS 异常 |
 | 构建与签名 | `build.ps1`（默认 clean）与 `-Variant demo`（仅本地验收） | 两者退出码 0；`apksigner verify` v2 / v3 通过 |
@@ -179,6 +183,8 @@ node scripts/serve.mjs 8765
 开发样例基线 E2E 覆盖：空白存储时初始化 37 条示例数据；四套配色主题切换、生效与刷新后持久化；移除顶栏设置按钮；体脂率越界校验与保存、编辑保留；精确时间输入与小时归类（如 21:07 → 睡前、07:35 → 晨起）；体重新增 / 编辑 / 微调 / 删除 / 撤销；图表范围切换与键盘选择；日历翻月与空日期补记；目标与身高修改后 BMI 重算；schema 2 导出下载、schema 1 兼容、非法导入拒绝与主题导入；恢复样例数据、清空后的空状态；360px 宽度无横向溢出。
 
 双语 E2E 覆盖：默认中文；在「我的」里点 English 后 `state.language`、`html lang`、标题、四个底部标签与整个 Profile 即时切换；Today / Trend / History 页面、记录面板、编辑面板、个人设置面板与删除 / 恢复样例数据 / 清空确认弹窗的文本与 `aria-label` / `placeholder` 扫描不到中文 UI 残留（仅语言选项的「中文」原生名称保留）；时段、主题名与说明、日期 / 星期 / 月份和图表提示条本地化；体重与体脂率校验、必填 / 可填文案、标签 `data-tag` 保持中文数据值而显示英文；保存记录后 toast 与按钮文案为英文；语言写入备份与 schema 校验、非法语言拒绝；360px 宽度四个英文页面无横向溢出；刷新后 English 与数据保留；切回中文后静态与动态文案全部恢复；同时断言「我的」页尾的源代码标签与 GitHub 仓库地址（含本地化 `aria-label`）在中文与 English 下均存在。
+
+多指标 E2E 覆盖：体重留空后仍可保存身高 170.5 cm、腰围 80.5 cm、手动 BMI 24.1 与体脂率 28.2% 的单日记录；日历/历史不出现 NaN；身高、BMI、腰围、体脂率均生成对应曲线点；手动 BMI 成为 BMI 曲线固定点，手动体脂率同时成为 BMI 换算法、腰围法、腰围瘦身公式三条估算曲线在该日期的同值点。清除手动体脂后，出生日期 1995-06-15 / 男 / 体重 65.0 kg / 身高 170.5 cm / 腰围 80.5 cm / 手动 BMI 24.1 的三种估算分别为 19.9%、33.6%、14.6%；清除手动 BMI 后 BMI 回算为 22.4，保存重载、备份与校验均保留新字段；365 天档位、切换范围不重建整页、已移除的 START NOW / 节奏 / 首页最近走势和最近记录均有回归断言。
 
 精度 E2E 覆盖：`formatWeight` 始终两位小数（62.1→62.10、62.1234→62.12），`round4` / 状态规约四位小数（62.12345→62.1235）；体重与目标字段支持 `step=0.0001` 并以可编辑四位格式回填。界面录入 62.1234 后 compact localStorage 存 62.1234，首页、记录、日历、趋势提示均显示 62.12；差值 −0.2766 显示 −0.28；重载后保留四位，±0.1 步进得 62.0234，目标 58.9876 与备份导出/校验均保留四位，体脂率保持一位。
 
@@ -194,11 +200,12 @@ Android clean E2E：在已有开发样例数据的模拟器上直接覆盖安装
 
 ```powershell
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir=.work\edge-profile about:blank
-node scripts\e2e.mjs         # 开发样例基线，245 项
+node scripts\e2e.mjs         # 开发样例基线，250 项
 node scripts\clean-e2e.mjs   # clean，41 项（通过 CDP 注入 clean 标记，结束后移除）
 node scripts\i18n-e2e.mjs     # 中英双语，108 项（使用同一预览服务与 Edge CDP）
 node scripts\feature-e2e.mjs  # 本轮新功能，97 项（使用同一预览服务与 Edge CDP）
 node scripts\precision-e2e.mjs # 体重精度，33 项（使用同一预览服务与 Edge CDP）
+node scripts\metrics-e2e.mjs  # 多指标与体脂估算，39 项
 ```
 
 复现 Android E2E：启动模拟器或连接手机，确保 `adb devices` 能看到设备后执行 `node scripts\android-e2e.mjs`（开发样例基线，需先用 `scripts\build.ps1 -Variant demo` 生成并安装本地夹具；该夹具不发布）或 `node scripts\android-clean-e2e.mjs`（clean，脚本会自行覆盖安装官方 `dist/KiloDiary.apk`）。两者都会自动设置 `adb forward tcp:9333` 并驱动 WebView 调试接口。
