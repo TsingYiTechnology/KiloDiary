@@ -1,6 +1,6 @@
 # KiloDiary · 体重手账
 
-一款把体重、体脂与趋势装进手账里的 Android Demo。**离线、本地优先、无需账号、零第三方依赖**，并带有四套可随时切换的配色主题。
+一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，并带有四套可随时切换的配色主题。提供 **Demo 演示版** 与 **clean 空白版** 两个构建：前者内置 37 条示例记录，后者首次启动没有任何预填体重记录。
 
 <img src="docs/screenshots/android-today.png" alt="KiloDiary 在 Android 模拟器中的首页" width="360">
 
@@ -32,19 +32,33 @@
 | --- | --- |
 | <img src="docs/screenshots/06-today-sea.png" alt="海盐蓝主题的今天页" width="260"> | <img src="docs/screenshots/android-theme-sea.png" alt="Android 上海盐蓝主题的个人页" width="260"> |
 
+### 空白版首次启动
+
+| 浏览器 | Android 实机 |
+| --- | --- |
+| <img src="docs/screenshots/clean-first-run.png" alt="空白版首次启动：先设置身高与目标" width="260"> | <img src="docs/screenshots/android-clean-first-run.png" alt="Android 空白版首次设置" width="260"> |
+
 更多 Android 实机截图：[今天](docs/screenshots/android-today.png) · [记录面板](docs/screenshots/android-record-sheet.png) · [日历](docs/screenshots/android-history.png) · [我的](docs/screenshots/android-profile.png)。
 
 ## 立即体验
 
-安装包：[`dist/KiloDiary-demo.apk`](dist/KiloDiary-demo.apk)（70,911 字节，约 69 KB）
+### 选一个版本
+
+| 构建 | 安装包 | 首次启动 | SHA-256 |
+| --- | --- | --- | --- |
+| **clean 空白版**（推荐日常使用） | [`dist/KiloDiary-clean.apk`](dist/KiloDiary-clean.apk)（70,979 字节） | **0 条记录**，先设置自己的身高与目标 | `A4808B2B1DC32943DF1CD7A9D998256806D3A25D124DE83797B86AE74249F027` |
+| **Demo 演示版** | [`dist/KiloDiary-demo.apk`](dist/KiloDiary-demo.apk)（70,979 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `1A2F5FC1E94D517EE7E5BC6D0A667E31F67B4E0C3842A86F30BA5735CFFBCA84` |
 
 ```powershell
 # 已连接 Android 手机（开启 USB 调试）或模拟器时
-adb install -r .\dist\KiloDiary-demo.apk
+adb install -r .\dist\KiloDiary-clean.apk    # 空白版：首次启动 0 条记录
+# 或者安装带示例数据的演示版：adb install -r .\dist\KiloDiary-demo.apk
 adb shell am start -n com.kilodiary.app/.MainActivity
 ```
 
-也可以把 APK 发到手机上直接安装。首次启动会带 **37 条示例称重记录**（最近 60 天）、默认目标 `58.0 kg` 与身高 `165 cm`；示例记录含体脂率（约 29.8% → 26.7%）与精确称重时间，方便直接体验身体数据、图表和洞察。点「我的 → 恢复演示数据」可随时回到这个初始状态。
+**clean 空白版**首次启动不会展示演示目标，也不会预填任何体重记录：先填写真实的身高与目标体重（完成前「记录」入口会引导回设置），完成后才开放记体重。这个构建里没有「恢复演示数据」入口。两个 APK 使用相同包名、版本与签名，可以直接覆盖切换：若装在仍有**未改动过的演示数据**的设备上，空白版会丢弃那批示例并回到首次设置；若你已经在 Demo 里手动记过数据，那些记录会当作本地数据保留。
+
+**Demo 演示版**首次启动会带 **37 条示例称重记录**（最近 60 天）、默认目标 `58.0 kg` 与身高 `165 cm`；示例记录含体脂率（约 29.8% → 26.7%）与精确称重时间，方便直接体验身体数据、图表和洞察。点「我的 → 恢复演示数据」可随时回到这个初始状态。
 
 | 项目 | 值 |
 | --- | --- |
@@ -53,9 +67,9 @@ adb shell am start -n com.kilodiary.app/.MainActivity
 | minSdk / targetSdk / compileSdk | 26 / 34 / 36 |
 | 签名 | Android 标准 debug keystore（v2 + v3 校验通过） |
 | 权限 | 不申请任何 Android 权限（清单中无 `uses-permission`，无 `INTERNET`） |
-| APK SHA-256 | `39D636FB1E5E9DAEE4200CF8F55F68D7A3229C730F16E5FEB2A9FDB5048B38AC` |
+| APK SHA-256 | 见上表（两个构建各有独立哈希） |
 
-> 这是体验用 Demo 构建，使用调试签名，不要直接用于应用商店发布。
+> 两个构建都使用 Android 调试签名，适合个人 sideload 体验，不要直接用于应用商店发布。
 
 ## 怎么做的
 
@@ -68,14 +82,17 @@ KiloDiary/
 │  └─ assets/www/
 │     ├─ index.html
 │     ├─ styles.css                              # 全部界面样式
-│     └─ js/                                     # core / today / trend / history / record / profile / init
+│     └─ js/                                     # build(变体标记) / core / today / trend / history / record / profile / init
 ├─ scripts/
-│  ├─ build.ps1                                  # 无 Gradle 依赖的离线 APK 构建脚本
+│  ├─ build.ps1                                  # 无 Gradle 依赖的离线 APK 构建（-Variant clean 构建空白版）
+│  ├─ variants/clean-build.js                    # clean 变体的构建标记，仅替换 build.js
 │  ├─ serve.mjs                                  # 浏览器预览静态服务
-│  ├─ e2e.mjs                                    # 浏览器端到端验收
-│  └─ android-e2e.mjs                            # Android WebView / 原生集成验收
+│  ├─ e2e.mjs · clean-e2e.mjs                    # 浏览器端到端验收（Demo / clean）
+│  └─ android-e2e.mjs · android-clean-e2e.mjs    # Android WebView / 原生集成验收（Demo / clean）
 ├─ docs/screenshots/                             # 浏览器与 Android 模拟器截图
-└─ dist/KiloDiary-demo.apk                       # 最终安装包
+└─ dist/
+   ├─ KiloDiary-demo.apk                         # Demo 演示版（37 条示例记录）
+   └─ KiloDiary-clean.apk                        # clean 空白版（0 条预填记录）
 ```
 
 **Android 壳**负责：通过 `https://appassets.androidplatform.net/` 拦截请求并离线提供打包资源；根据网页当前主题同步状态栏 / 导航栏颜色和深色图标；处理硬件返回键（先关弹层 → 回首页 → 退出）；把备份通过 MediaStore 写入系统「下载/KiloDiary」（遇到同名文件时读取并返回实际保存的文件名）；接入系统文件选择器导入 JSON；保持 WebView 本地存储持久化。
@@ -89,10 +106,14 @@ KiloDiary/
 环境：Windows + PowerShell、JDK 17 或更新版本（Android Studio 自带的 JBR 亦可）、Android SDK（`build-tools;36.0.0`、`platforms;android-36`）。**不需要 Gradle、不需要联网下载依赖**。
 
 ```powershell
+# 默认 Demo（37 条示例记录）→ dist\KiloDiary-demo.apk
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
+
+# clean 空白版（无预填记录）→ dist\KiloDiary-clean.apk
+powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Variant clean
 ```
 
-脚本会自动寻找 `ANDROID_HOME` / `ANDROID_SDK_ROOT` / 默认 SDK 目录，以及 `JAVA_HOME` / Android Studio JBR。流程是 `aapt2 compile → aapt2 link → javac → d8 → zipalign → apksigner`。资源通过 `jar` 追加，以保证 ZIP 内使用 `/` 分隔的 Android AssetManager 兼容路径。输出即 `dist/KiloDiary-demo.apk`。
+脚本会自动寻找 `ANDROID_HOME` / `ANDROID_SDK_ROOT` / 默认 SDK 目录，以及 `JAVA_HOME` / Android Studio JBR。流程是 `aapt2 compile → aapt2 link → javac → d8 → zipalign → apksigner`。资源通过 `jar` 追加，以保证 ZIP 内使用 `/` 分隔的 Android AssetManager 兼容路径。默认输出 `dist/KiloDiary-demo.apk`；`-Variant clean` 会在临时 staging 中只把 `assets/www/js/build.js` 换成 clean 标记，输出 `dist/KiloDiary-clean.apk`，不会改动源码树里的 demo 默认值。两个构建分别运行同一套签名与校验步骤。
 
 签名默认复用 `%USERPROFILE%\.android\debug.keystore`（不存在时会自动生成）。更换机器重新构建后若要覆盖安装，请先卸载旧版本。
 
@@ -111,23 +132,30 @@ node scripts/serve.mjs 8765
 
 | 验收 | 命令 | 结果 |
 | --- | --- | --- |
-| 浏览器端到端 | `node scripts/e2e.mjs`（Edge headless CDP :9222） | **245 项通过**，无未捕获异常 / 控制台错误 |
-| Android 端到端 | `node scripts/android-e2e.mjs`（模拟器 WebView CDP :9333） | **60 项通过**，无未捕获 JS 异常 |
-| 构建与签名 | `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1` | 退出码 0；`apksigner verify` v2 / v3 通过 |
-| 静态检查 | `aapt2 dump badging / permissions` | 无任何权限；包名、标签、SDK 版本、启动 Activity 正确 |
+| 浏览器 E2E · Demo | `node scripts/e2e.mjs`（Edge headless CDP :9222） | **245 项通过**，无未捕获异常 / 控制台错误 |
+| 浏览器 E2E · clean | `node scripts/clean-e2e.mjs`（同一 CDP 端口，注入 clean 标记） | **41 项通过**，无未捕获异常 / 控制台错误 |
+| Android E2E · Demo | `node scripts/android-e2e.mjs`（模拟器 WebView CDP :9333） | **60 项通过**，无未捕获 JS 异常 |
+| Android E2E · clean | `node scripts/android-clean-e2e.mjs`（自动安装 clean APK） | **30 项通过**，无未捕获 JS 异常 |
+| 构建与签名 | `build.ps1` 与 `build.ps1 -Variant clean` | 两者退出码 0；`apksigner verify` v2 / v3 通过 |
+| 静态检查 | `aapt2 dump badging / permissions` | 两个 APK 均无任何权限；包名、版本、SDK 与启动 Activity 正确 |
 
 浏览器 E2E 覆盖：空白存储时初始化 37 条示例数据；四套配色主题切换、生效与刷新后持久化；移除顶栏设置按钮；体脂率越界校验与保存、编辑保留；精确时间输入与小时归类（如 21:07 → 睡前、07:35 → 晨起）；体重新增 / 编辑 / 微调 / 删除 / 撤销；图表范围切换与键盘选择；日历翻月与空日期补记；目标与身高修改后 BMI 重算；schema 2 导出下载、schema 1 兼容、非法导入拒绝与主题导入；恢复演示、清空后的空状态；360px 宽度无横向溢出。
 
 Android E2E 在 **Android 17（API 37）x86_64 模拟器 / WebView 145 / 1080×2400 @ 420 dpi（约 411×866 CSS px）** 上覆盖：真实 WebView 中渲染 37 条示例数据、四个页面的内容、四套配色入口与海盐蓝主题切换（图表线条随主题换色）、保存带体脂率 26.4% 与 07:35 精确时间的记录、**硬件返回键**关闭弹层、原生 MediaStore 导出（打印实际保存的文件名，同名冲突 ` (n).json` 时也读取返回路径并校验 schema 2 中的体重、体脂率、BMI 与时间）、**系统文件选择器打开与返回**、强制停止并重启后记录 / 时间 / 体脂率 / 配色仍保留、无未捕获 JS 异常。Android 实机截图由 `adb exec-out screencap -p` 采集。
 
+空白版浏览器 E2E 覆盖：首次启动为 0 条记录、不显示默认目标、自动弹出「先设置你的起点」、设置输入空白且校验空值与身高范围、取消设置后记录按钮仍会回到设置、保存真实身高/目标后不产生假记录、首条记录不预填体重、保存体脂率 22.5% 与 07:40 并计算 BMI 23.7、无「恢复演示数据」入口、备份包含真实字段、刷新后保留，以及把未改动的 37 条演示状态放进存储后，clean 会将其丢弃并回到首次设置。
+
+Android 空白版 E2E：在已有 demo 演示数据的模拟器上直接覆盖安装 clean APK，确认进入 0 条记录的首次设置；检查未设置时记录入口会转回设置、设置 60.5 kg / 168 cm 后首条记录不预填体重、保存 68.4 kg + 体脂率 24.6% + 08:15 并计算 BMI 24.2、没有恢复演示数据入口、进程重启后设置与记录保留、无未捕获 JS 异常。
+
 复现浏览器 E2E 需要先启动预览服务和一个带 CDP 的 Chromium/Edge。例如（另开一个进程）：
 
 ```powershell
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir=.work\edge-profile about:blank
-node scripts\e2e.mjs
+node scripts\e2e.mjs         # Demo，245 项
+node scripts\clean-e2e.mjs   # clean，41 项（通过 CDP 注入 clean 标记，结束后移除）
 ```
 
-复现 Android E2E：启动模拟器或连接手机，确保 `adb devices` 能看到设备并已安装 `dist/KiloDiary-demo.apk`，然后执行 `node scripts\android-e2e.mjs`。脚本会自动设置 `adb forward tcp:9333` 并驱动 WebView 调试接口。
+复现 Android E2E：启动模拟器或连接手机，确保 `adb devices` 能看到设备后执行 `node scripts\android-e2e.mjs`（Demo，需已安装 `dist/KiloDiary-demo.apk`）或 `node scripts\android-clean-e2e.mjs`（clean，脚本会自行覆盖安装 `dist/KiloDiary-clean.apk`）。两者都会自动设置 `adb forward tcp:9333` 并驱动 WebView 调试接口。
 
 > 备注：在 GPU 由 SwiftShader 软件渲染的无窗口模拟器上，进程冷启动后 WebView 首帧完全绘出约需 4–5 秒；这是模拟器渲染耗时，真机通常更快。E2E 会等内容出现后再断言。
 
@@ -139,6 +167,8 @@ node scripts\e2e.mjs
 - 兼容旧版 **schema 1** 备份：没有体脂率的记录导入为 `null`（界面显示 —，不会伪造数值）；没有时间的记录按原时段回退到 07:30 / 13:30 / 21:30，并重新归类；旧备份不会改动当前配色。
 - 每天仅保留一条记录；日期冲突时给出明确提示，不会静默覆盖已有日期。称重时间精确到分钟，输入范围以原生时间控件为准。
 - BMI 按中国成人常用切点展示（`<18.5`、`18.5–23.9`、`24–27.9`、`≥28`），仅为一般性参考，不构成医疗建议。体脂率只是你手动记录的数值（3–75%），本 Demo 不做性别 / 年龄参考区间或健康判断。
-- 当前是单用户、公斤（kg）单位的体验 Demo：没有单位切换、云同步、账号、 Widget、健康平台接入或图表数据导出功能。
+- **clean 空白版**首次启动时没有体重记录，也没有「恢复演示数据」入口；设置前页面显示「尚未设置目标」/「—」，点击记录会先进入身高与目标设置，完成后才开放记体重。身高、目标 BMI 与进度只会基于你填写并保存的真实资料计算。
+- 两个构建使用同一个包名、版本与 `localStorage` 键。clean 启动时若读到未改动过的 Demo 示例状态（`sample=true`），会丢弃示例并回到空白首次设置；手动记过或导入的数据视为本地数据保留。Demo 构建的「恢复演示数据」仍会载入 37 条示例。
+- 当前是单用户、公斤（kg）单位的体验构建：没有单位切换、云同步、账号、 Widget、健康平台接入或图表数据导出功能。
 - Android 壳调用了 `setWebContentsDebuggingEnabled(true)` 以便验收 WebView；正式发布前应仅在 `debuggable` 构建中启用。
 - 导入 / 导出与本地保存均不加密；敏感数据请自行妥善保管备份文件。
