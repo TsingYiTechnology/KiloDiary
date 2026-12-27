@@ -158,11 +158,11 @@ await click('#confirmCancel'); await sleep(200); await ev(() => window.Kilo.clos
 
 /* ---------- Trend and History in English ---------- */
 await click('.tab[data-tab="trend"]'); await waitFor(() => !!document.querySelector('#trendChartWrap .chart-point')); await sleep(500);
-check(JSON.stringify(await ev(() => Array.from(document.querySelectorAll('.segmented button')).map((b) => b.textContent.trim()))) === JSON.stringify(['7d', '30d', '90d', 'All']), 'trend range labels switch to English');
+check(JSON.stringify(await ev(() => Array.from(document.querySelectorAll('.segmented button')).map((b) => b.textContent.trim()))) === JSON.stringify(['7d', '30d', '90d', '365d', 'All']), 'trend range labels switch to English');
 check((await text('.segmented button.is-active')) === '30d', '30-day range remains selected in English');
 check((await text('.range-summary')).includes('Last 30 days') && (await text('.range-summary')).includes('entries'), 'trend summary uses English range and entries wording');
 check((await count('.chart-goal-label')) === 0 || (await text('.chart-goal-label')).startsWith('Goal '), 'chart goal label, when present, is English');
-check((await text('.pace-title h2')) === 'Pacing just right', 'pace insight title is English');
+check(await count('.pace-card') === 0, 'pace card is removed from the English trend page');
 check((await text('.fat-chip')).includes('Since first') && (await text('.bmi-chip')) === 'Normal range', 'body insight chips are English');
 await ev(() => { const wrap = document.querySelector('#trendChartWrap'); wrap.focus(); wrap.dispatchEvent(new FocusEvent('focus')); return true; }); await sleep(220);
 const tipMeta = await text('#trendTipMeta');

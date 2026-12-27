@@ -126,7 +126,7 @@ const motionToday = await ev(() => ({
 }));
 check(motionToday.overline.includes('kdOverlineIn') && motionToday.title.includes('kdHeadingIn') && motionToday.number.includes('kdNumberIn') && motionToday.kd > 0, 'Today has active staggered text motion: ' + JSON.stringify(motionToday));
 const motionChecks = [
-  ['trend', '#screen-trend #trendTitle', 'kdHeadingIn', '#screen-trend .lede', 'kdLedeIn', '#screen-trend .pace-title h2', 'kdSectionIn'],
+  ['trend', '#screen-trend #trendTitle', 'kdHeadingIn', '#screen-trend .lede', 'kdLedeIn', '#bodyMetricsTitle', 'kdSectionIn'],
   ['history', '#screen-history #historyTitle', 'kdHeadingIn', '#screen-history .lede', 'kdLedeIn', '#screen-history .cal-title h2', 'kdCalTitleIn'],
   ['profile', '#screen-profile #profileTitle', 'kdHeadingIn', '#screen-profile .lede', 'kdLedeIn', '#screen-profile .profile-copy h2', 'kdCalTitleIn']
 ];

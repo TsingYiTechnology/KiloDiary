@@ -127,7 +127,7 @@ check((await text('.record-row[data-record-id="' + todayRec.id + '"] .record-wei
 await click('.tab[data-tab="trend"]'); await sleep(500);
 await ev((id) => { var K = window.Kilo; K.updateTrendSelection(id, K.chartModel('30d')); return true; }, todayRec.id); await sleep(180);
 check((await text('#trendTipWeight')) === '62.12', 'trend tooltip displays the two-decimal weight');
-check((await text('.journey-cell.is-end strong')).includes('62.12') && (await text('.stat-triple')).includes('62.12'), 'trend journey and stats display two decimals');
+check((await text('.stat-triple')).includes('62.12') && (await count('.journey-cell')) === 0, 'trend stats show two decimals and the removed START NOW card is absent');
 
 /* ---------- Reload round-trip, editing, and 4-decimal goal ---------- */
 await reloadKeep(); await sleep(350);

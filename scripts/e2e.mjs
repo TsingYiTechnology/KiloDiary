@@ -347,6 +347,8 @@ check(backResult === true && (await ev(() => !window.Kilo.ui.recordOpen)), 'hand
 backResult = await ev(() => window.KiloApp.handleBack());
 check(backResult === false, 'handleBack returns false on root tab for native exit');
 
+check(await count('.chart-preview') === 0 && await count('#previewTitle') === 0 && await count('#recentTitle') === 0, 'today has no recent-trend preview or recent-records section');
+
 /* ---------- Trend tab ---------- */
 await reloadFresh();
 await click('.tab[data-tab="trend"]');
@@ -365,8 +367,9 @@ await ev(() => { const wrap = document.querySelector('#trendChartWrap'); wrap.fo
 await sleep(220);
 check((await text('#trendTipWeight')) === '62.40', 'focusing chart reveals tooltip with latest weight');
 check((await text('#trendTipMeta')) === (await ev(() => { var K = window.Kilo; var r = K.state.records[K.state.records.length - 1]; return K.formatCn(r.date, false) + ' ' + r.time + ' · ' + K.SLOT_LABELS[r.slot]; })), 'tooltip shows selected date, exact time and period');
-check((await text('.pace-title h2')) === '节奏刚刚好', 'pace insight reads 节奏刚刚好');
-check((await text('.pace-stat strong')) === MINUS + '0.29', 'pace insight reports about −0.29 kg per week');
+check(await count('.pace-card') === 0, 'pace card is removed from trend');
+check(await count('.journey-card') === 0, 'START NOW journey card is removed from trend');
+check(await count('.segmented button[data-range="365d"]') === 1, 'weight chart range includes the new 365-day option');
 check((await text('.bmi-value')) === '22.9', 'BMI is 22.9 for 62.4 kg / 165 cm');
 check((await text('.bmi-chip')) === '正常范围', 'BMI category is 正常范围');
 check((await text('.fat-value')) === '26.7%', 'body fat insight shows latest 26.7%');
@@ -385,8 +388,10 @@ await ev(() => document.querySelector('#trendChartWrap').dispatchEvent(new Keybo
 await sleep(220);
 check((await text('#trendTipWeight')) === '62.40', 'ArrowRight moves chart selection back to latest record');
 
+await ev(() => { window.__trendIntroRef = document.querySelector('#screen-trend .intro'); window.__trendContentRef = document.querySelector('#trendContent'); return true; });
 await click('.segmented button[data-range="7d"]');
 await sleep(400);
+check(await ev(() => window.__trendIntroRef === document.querySelector('#screen-trend .intro') && window.__trendContentRef === document.querySelector('#trendContent')), 'range switch updates only the trend content without replacing the page intro');
 check((await text('.range-summary strong')) === MINUS + '0.50' && (await text('.range-summary')).includes('6 条记录'), '7-day range shows −0.50 kg across 6 records');
 check((await count('#trendChartWrap .chart-point')) === 6, '7-day chart plots 6 points');
 check((await ev(() => document.querySelector('.segmented button[data-range="7d"]').getAttribute('aria-pressed'))) === 'true', '7-day range button is pressed');
@@ -396,6 +401,9 @@ check((await text('.range-summary strong')) === MINUS + '3.00' && (await text('.
 await click('.segmented button[data-range="all"]');
 await sleep(380);
 check((await text('.range-summary strong')) === MINUS + '3.00' && (await count('#trendChartWrap .chart-point')) === 37, 'all-time range shows every record');
+await click('.segmented button[data-range="365d"]');
+await sleep(380);
+check((await text('.range-summary')).includes('37 条记录') && (await ev(() => document.querySelector('.segmented button[data-range="365d"]').getAttribute('aria-pressed'))) === 'true', '365-day range shows the 37-record year window and pressed state');
 await click('.segmented button[data-range="30d"]');
 await sleep(380);
 await scrollToSelector('.bmi-card');

@@ -201,7 +201,7 @@ await sleep(500);
 state = await getState();
 check(state.records.length === 1 && state.setupDone === true && state.profile.height === 172 && state.profile.goal === 64.5, 'clean profile and first record persist across reload');
 check((await text('.hero-number')) === '70.20' && !(await ev(() => window.Kilo.ui.profileOpen)), 'reload does not re-open setup and restores the real first weight');
-check((await count('#screen-today .record-row')) === 1, 'reload shows exactly one real record row');
+check((await count('#screen-today .record-row')) === 0 && (await text('.hero-number')) === '70.20', 'reload keeps the real weight and Today no longer shows a recent-record list');
 
 /* ---------- A clean build installed over pristine demo data starts blank ---------- */
 await ev(() => {
