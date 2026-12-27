@@ -1,0 +1,174 @@
+(function () {
+  'use strict';
+  var K = window.Kilo;
+
+  function heroHtml(sum) {
+    var profile = K.state.profile;
+    var goalText = K.formatWeight(profile.goal);
+    if (!K.state.records.length) {
+      return '' +
+        '<article class="hero-card hero-empty">' +
+          '<div class="hero-top">' +
+            '<span class="hero-status"><span class="dot"></span>从今天开始</span>' +
+            '<span class="hero-goal">目标 ' + goalText + ' kg</span>' +
+          '</div>' +
+          '<h2 class="hero-empty-title">第一笔记录，<br>是看见变化的开始。</h2>' +
+          '<p class="hero-empty-copy">不用完美，记下此刻就好。</p>' +
+          '<button class="hero-cta" type="button" data-action="log-today"><span>记录第一笔体重</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
+        '</article>';
+    }
+
+    var latest = sum.latest;
+    var todayRec = sum.todayRecord;
+    var status = todayRec ? '今天已记录' : '今天还未记录';
+    var cta = todayRec ? '更新今日记录' : '记录今日体重';
+
+    var deltaBlock;
+    if (sum.previous && sum.latestChange != null) {
+      var d = sum.latestChange;
+      var cls = d < 0 ? 'is-down' : d > 0 ? 'is-up' : 'is-flat';
+      var arrow = d < 0 ? K.icon('arrowDown', 14) : d > 0 ? K.icon('arrowUp', 14) : '';
+      var deltaValue = d === 0 ? '持平' : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1) + ' kg';
+      deltaBlock = '<div class="hero-delta ' + cls + '"><span>较上次</span><strong>' + arrow + deltaValue + '</strong></div>';
+    } else {
+      deltaBlock = '<div class="hero-delta is-flat"><span>新的开始</span><strong>第一笔</strong></div>';
+    }
+
+    var leftLabel, rightLabel;
+    if (sum.goalReached) {
+      leftLabel = '已达到目标体重';
+      rightLabel = '太棒了';
+    } else if (sum.toward >= 0) {
+      leftLabel = '已向目标前进 ' + Math.abs(sum.toward).toFixed(1) + ' kg';
+      rightLabel = '还差 ' + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
+    } else {
+      leftLabel = '与目标暂时拉开 ' + Math.abs(sum.toward).toFixed(1) + ' kg';
+      rightLabel = '还差 ' + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
+    }
+
+    return '' +
+      '<article class="hero-card" aria-label="当前体重 ' + K.formatWeight(latest.weight) + ' 公斤，目标 ' + goalText + ' 公斤">' +
+        '<div class="hero-top">' +
+          '<span class="hero-status"><span class="dot"></span>' + status + '</span>' +
+          '<span class="hero-goal">目标 ' + goalText + ' kg</span>' +
+        '</div>' +
+        '<div class="hero-weight-row">' +
+          '<div>' +
+            '<div class="hero-label">当前体重</div>' +
+            '<div class="hero-weight"><span class="hero-number">' + K.formatWeight(latest.weight) + '</span><span class="hero-unit">kg</span></div>' +
+          '</div>' +
+          deltaBlock +
+        '</div>' +
+        '<div class="hero-progress">' +
+          '<div class="hero-progress-labels"><span>' + leftLabel + '</span><span>' + rightLabel + '</span></div>' +
+          '<div class="progress-track" role="progressbar" aria-label="目标进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + sum.progressPct + '"><span style="width:' + sum.progressPct + '%"></span></div>' +
+          '<div class="hero-progress-foot"><span>起点 ' + K.formatWeight(sum.first.weight) + ' kg</span><span>' + sum.progressPct + '%</span></div>' +
+        '</div>' +
+        '<button class="hero-cta" type="button" data-action="log-today"><span>' + cta + '</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
+      '</article>';
+  }
+
+  function statsHtml() {
+    var pts30 = K.rangePoints('30d');
+    var change30 = pts30.length >= 2 ? K.round1(pts30[pts30.length - 1].weight - pts30[0].weight) : null;
+    var pace = K.paceInfo();
+    var latest = K.state.records[K.state.records.length - 1];
+    var bmi = K.bmiInfo(latest.weight, K.state.profile.height);
+    var changeClass = change30 == null ? '' : change30 < 0 ? ' is-good' : change30 > 0 ? ' is-warm' : '';
+    var changeText = change30 == null ? '—' : K.signed(change30, 1);
+    var paceNote = pace.enough ? '平均每周 ' + K.signed(pace.weekly, 1) + ' kg' : '多记录几天，就能看到节奏';
+    var bmiHtml = '';
+    if (bmi) {
+      bmiHtml = '' +
+        '<div class="stat-card" aria-label="身体质量指数 ' + bmi.value.toFixed(1) + '，' + bmi.category + '">' +
+          '<div class="stat-top"><span>BMI</span><span class="bmi-chip is-' + bmi.tone + '">' + bmi.category + '</span></div>' +
+          '<div class="stat-value"><span>' + bmi.value.toFixed(1) + '</span></div>' +
+          '<div class="bmi-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
+          '<p class="stat-note">身高 ' + K.state.profile.height + ' cm</p>' +
+        '</div>';
+    }
+    return '' +
+      '<section class="section" aria-labelledby="rhythmTitle">' +
+        '<div class="section-heading">' +
+          '<div><p class="eyebrow">YOUR RHYTHM</p><h2 id="rhythmTitle">你的节奏</h2></div>' +
+          '<button class="text-link" type="button" data-tab="trend">查看趋势 ' + K.icon('arrowUpRight', 14) + '</button>' +
+        '</div>' +
+        '<div class="bento-grid">' +
+          '<div class="stat-card" aria-label="近 30 天体重变化 ' + changeText + ' 公斤">' +
+            '<div class="stat-top"><span>近 30 天</span><span class="stat-icon">' + K.icon('trend', 17) + '</span></div>' +
+            '<div><div class="stat-value"><span class="' + changeClass.trim() + '">' + changeText + '</span><small>kg</small></div>' +
+            '<p class="stat-note">' + paceNote + '</p></div>' +
+          '</div>' +
+          bmiHtml +
+        '</div>' +
+      '</section>';
+  }
+
+  function previewHtml() {
+    var pts = K.rangePoints('30d');
+    if (!pts.length) return '';
+    var change = pts.length >= 2 ? K.round1(pts[pts.length - 1].weight - pts[0].weight) : null;
+    var value = change == null ? '—' : K.signed(change, 1);
+    return '' +
+      '<section class="section" aria-labelledby="previewTitle">' +
+        '<div class="section-heading">' +
+          '<div><p class="eyebrow">LAST 30 DAYS</p><h2 id="previewTitle">最近的走势</h2></div>' +
+        '</div>' +
+        '<button class="chart-preview" type="button" data-tab="trend" aria-label="查看趋势详情，近 30 天变化 ' + value + ' 公斤">' +
+          '<span class="preview-head">' +
+            '<span><strong>慢慢来，比较快。</strong><small>按实际记录连接</small></span>' +
+            '<span class="preview-more">完整趋势 ' + K.icon('chevronRight', 14) + '</span>' +
+          '</span>' +
+          K.miniChartSvg(pts) +
+          '<span class="preview-foot"><span><i class="legend-dot"></i>30 天变化</span><strong>' + value + ' <small>kg</small></strong></span>' +
+        '</button>' +
+      '</section>';
+  }
+
+  function recentHtml() {
+    var records = K.state.records;
+    var html = '' +
+      '<section class="section" aria-labelledby="recentTitle">' +
+        '<div class="section-heading">' +
+          '<div><p class="eyebrow">RECENT LOGS</p><h2 id="recentTitle">最近记录</h2></div>' +
+          '<button class="text-link" type="button" data-tab="history">全部记录 ' + K.icon('chevronRight', 14) + '</button>' +
+        '</div>' +
+        '<div class="record-list">';
+    var start = Math.max(0, records.length - 3);
+    for (var i = records.length - 1; i >= start; i--) {
+      html += K.recordRowHtml(records[i]);
+    }
+    html += '</div></section>';
+    return html;
+  }
+
+  function guideHtml() {
+    return '' +
+      '<section class="section" aria-labelledby="guideTitle">' +
+        '<div class="empty-guide card">' +
+          '<p class="eyebrow">HOW IT WORKS</p>' +
+          '<h2 id="guideTitle">从一笔记录开始</h2>' +
+          '<ul class="guide-list">' +
+            '<li><span class="guide-num">01</span><div><strong>记下体重</strong><p>每天同一时间称重，数据会更有参考性。</p></div></li>' +
+            '<li><span class="guide-num">02</span><div><strong>看见趋势</strong><p>曲线会记住每一次微小的变化。</p></div></li>' +
+            '<li><span class="guide-num">03</span><div><strong>靠近目标</strong><p>设定一个目标，按自己的节奏慢慢靠近。</p></div></li>' +
+          '</ul>' +
+        '</div>' +
+      '</section>';
+  }
+
+  K.renderToday = function () {
+    var now = new Date();
+    var top = K.topbarHtml();
+    var intro = '' +
+      '<section class="intro today-intro" aria-labelledby="todayTitle">' +
+        '<p class="overline">' + (now.getMonth() + 1) + '月' + now.getDate() + '日 · ' + K.WEEKDAY_FULL[now.getDay()] + '</p>' +
+        '<h1 id="todayTitle">今天，也好好<br><span class="h1-soft">照顾自己。</span></h1>' +
+      '</section>';
+    var sum = K.summary();
+    var body = heroHtml(sum);
+    if (!K.state.records.length) body += guideHtml();
+    else body += statsHtml() + previewHtml() + recentHtml();
+    K.$('#screen-today').innerHTML = top + intro + body + K.footerHtml('每天一点点，就很好');
+  };
+})();
