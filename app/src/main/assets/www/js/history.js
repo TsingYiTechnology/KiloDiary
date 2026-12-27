@@ -93,12 +93,12 @@
   function monthStripHtml(monthRecords) {
     if (!monthRecords.length) return '';
     var first = monthRecords[0], last = monthRecords[monthRecords.length - 1];
-    var change = monthRecords.length >= 2 ? K.round1(last.weight - first.weight) : 0;
+    var change = monthRecords.length >= 2 ? K.round4(last.weight - first.weight) : 0;
     var avg = monthRecords.reduce(function (sum, r) { return sum + r.weight; }, 0) / monthRecords.length;
     return '' +
       K.t('<div class="month-strip" aria-label="本月小结">') +
         K.t('<div><span>本月记录</span><strong>') + monthRecords.length + K.t('<small>天</small></strong></div>') +
-        K.t('<div><span>本月变化</span><strong>') + K.signed(change, 1) + '<small>kg</small></strong></div>' +
+        K.t('<div><span>本月变化</span><strong>') + K.signed(change, 2) + '<small>kg</small></strong></div>' +
         K.t('<div><span>本月平均</span><strong>') + K.formatWeight(avg) + '<small>kg</small></strong></div>' +
       '</div>';
   }

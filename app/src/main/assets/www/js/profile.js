@@ -28,8 +28,8 @@
     var copy = K.t('目标 BMI ') + bmi.value.toFixed(1) + ' · ' + bmi.category + K.t('。');
     if (K.state.records.length) {
       var latest = K.state.records[K.state.records.length - 1];
-      var diff = K.round1(Math.abs(goal - latest.weight));
-      copy += diff < 0.05 ? K.t('已经到达现在设定的目标。') : K.t('距离当前体重还有 ') + diff.toFixed(1) + K.t(' kg。');
+      var diff = K.round4(Math.abs(goal - latest.weight));
+      copy += diff < 0.005 ? K.t('已经到达现在设定的目标。') : K.t('距离当前体重还有 ') + diff.toFixed(2) + K.t(' kg。');
     }
     preview.textContent = copy;
   }
@@ -45,7 +45,7 @@
     if (title) title.textContent = setupPending ? K.t('先设置你的起点') : K.t('调整目标与身高');
     if (submit) submit.textContent = setupPending ? K.t('开始使用') : K.t('保存设置');
     if (hint) hint.textContent = setupPending ? K.t('先填写真实的身高和目标体重；之后随时可以调整。') : K.t('身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。');
-    K.$('#goalInput').value = setupPending ? '' : K.formatWeight(K.state.profile.goal);
+    K.$('#goalInput').value = setupPending ? '' : K.formatWeightInput(K.state.profile.goal);
     K.$('#heightInput').value = setupPending ? '' : String(K.state.profile.height);
     clearProfileError();
     updateGoalPreview();
@@ -85,7 +85,7 @@
       return;
     }
     var wasSetup = K.IS_CLEAN && !K.state.setupDone;
-    K.state.profile = { goal: K.round1(goal), height: Math.round(height) };
+    K.state.profile = { goal: K.round4(goal), height: Math.round(height) };
     K.state.setupDone = true;
     K.persist();
     K.closeProfileSheet(false);
@@ -164,7 +164,7 @@
       if (payload.language !== 'zh' && payload.language !== 'en') return { error: K.t('备份的语言设置无效。') };
       language = payload.language;
     }
-    return { data: { schema: 2, records: records, profile: { goal: K.round1(goal), height: Math.round(height) }, sample: false, appearance: themeId ? { themeId: themeId } : null, language: language } };
+    return { data: { schema: 2, records: records, profile: { goal: K.round4(goal), height: Math.round(height) }, sample: false, appearance: themeId ? { themeId: themeId } : null, language: language } };
   }
   K.validateBackup = parseBackup;
 
@@ -248,7 +248,7 @@
     if (setupPending) goalCopy = K.t('还没设置身高和目标体重。花一分钟填好，BMI 和目标进度才会按你的数据计算。');
     else if (!count) goalCopy = K.t('记下第一笔体重后，就能看到目标进度。');
     else if (sum.goalReached) goalCopy = K.t('你已经到达目标体重，今天也值得小小庆祝一下。');
-    else if (sum.toward >= 0) goalCopy = K.t('已向目标前进 ') + Math.abs(sum.toward).toFixed(1) + K.t(' kg，继续按自己的节奏走。');
+    else if (sum.toward >= 0) goalCopy = K.t('已向目标前进 ') + Math.abs(sum.toward).toFixed(2) + K.t(' kg，继续按自己的节奏走。');
     else goalCopy = K.t('目标还在前方，不急，我们慢慢来。');
     var targetBmiText = setupPending ? '—' : (targetBmi ? targetBmi.value.toFixed(1) : '—');
     var currentTheme = K.getTheme(K.state.appearance.themeId);

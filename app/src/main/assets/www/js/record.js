@@ -213,7 +213,7 @@
   function fillWeight(value) {
     var input = K.$('#weightInput');
     if (!input) return;
-    input.value = value === '' || value == null ? '' : K.formatWeight(value);
+    input.value = value === '' || value == null ? '' : K.formatWeightInput(value);
   }
 
   K.openRecordSheet = function (options) {
@@ -230,7 +230,7 @@
     K.$('#recordId').value = record ? record.id : '';
     fillWeight(record ? record.weight : (K.state.records.length ? K.state.records[K.state.records.length - 1].weight : ''));
     var bodyFatInput = K.$('#bodyFatInput');
-    if (bodyFatInput) bodyFatInput.value = record && record.bodyFat != null ? K.formatWeight(record.bodyFat) : '';
+    if (bodyFatInput) bodyFatInput.value = record && record.bodyFat != null ? K.formatPercent(record.bodyFat) : '';
     var dateInput = K.$('#dateInput');
     dateInput.value = date;
     if (K.ui.datePickerOpen) K.closeDatePicker(false);
@@ -346,8 +346,8 @@
     if (raw === '' || !isFinite(current)) {
       current = K.state.records.length ? K.state.records[K.state.records.length - 1].weight : 60.0;
     }
-    current = Math.min(300, Math.max(30, K.round1(current + delta)));
-    input.value = current.toFixed(1);
+    current = Math.min(300, Math.max(30, K.round4(current + delta)));
+    input.value = K.formatWeightInput(current);
     clearRecordError();
   }
 
@@ -401,7 +401,7 @@
     var rawWeight = String(weightInput.value).replace(',', '.').trim();
     var weight = Number(rawWeight);
     if (rawWeight === '' || !isFinite(weight)) {
-      showRecordError(K.t('请输入体重，支持 30–300 kg，最多一位小数。'));
+      showRecordError(K.t('请输入体重，支持 30–300 kg，最多四位小数。'));
       weightInput.focus();
       return;
     }
@@ -410,7 +410,7 @@
       weightInput.focus();
       return;
     }
-    weight = K.round1(weight);
+    weight = K.round4(weight);
 
     var bodyFatInput = K.$('#bodyFatInput');
     var rawBodyFat = bodyFatInput ? String(bodyFatInput.value).replace(',', '.').trim() : '';

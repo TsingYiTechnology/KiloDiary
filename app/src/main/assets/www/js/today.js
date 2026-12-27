@@ -29,7 +29,7 @@
       var d = sum.latestChange;
       var cls = d < 0 ? 'is-down' : d > 0 ? 'is-up' : 'is-flat';
       var arrow = d < 0 ? K.icon('arrowDown', 14) : d > 0 ? K.icon('arrowUp', 14) : '';
-      var deltaValue = d === 0 ? K.t('持平') : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1) + ' kg';
+      var deltaValue = d === 0 ? K.t('持平') : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) + ' kg';
       deltaBlock = '<div class="hero-delta ' + cls + K.t('"><span>较上次</span><strong>') + arrow + deltaValue + '</strong></div>';
     } else {
       deltaBlock = K.t('<div class="hero-delta is-flat"><span>新的开始</span><strong>第一笔</strong></div>');
@@ -40,11 +40,11 @@
       leftLabel = K.t('已达到目标体重');
       rightLabel = K.t('太棒了');
     } else if (sum.toward >= 0) {
-      leftLabel = K.t('已向目标前进 ') + Math.abs(sum.toward).toFixed(1) + ' kg';
-      rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
+      leftLabel = K.t('已向目标前进 ') + Math.abs(sum.toward).toFixed(2) + ' kg';
+      rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(2) + ' kg';
     } else {
-      leftLabel = K.t('与目标暂时拉开 ') + Math.abs(sum.toward).toFixed(1) + ' kg';
-      rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
+      leftLabel = K.t('与目标暂时拉开 ') + Math.abs(sum.toward).toFixed(2) + ' kg';
+      rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(2) + ' kg';
     }
 
     return '' +
@@ -77,10 +77,10 @@
     var bmi = K.bmiInfo(latest.weight, profile.height);
     var fat = K.latestBodyFatRecord();
     var fatInfo = K.bodyFatSummary();
-    var weightChange = previous ? K.round1(latest.weight - previous.weight) : null;
-    var weightNote = weightChange == null ? K.t('第一笔记录') : weightChange === 0 ? K.t('与上次持平') : K.t('较上次 ') + K.signed(weightChange, 1) + ' kg';
+    var weightChange = previous ? K.round4(latest.weight - previous.weight) : null;
+    var weightNote = weightChange == null ? K.t('第一笔记录') : weightChange === 0 ? K.t('与上次持平') : K.t('较上次 ') + K.signed(weightChange, 2) + ' kg';
     var bmiChip = bmi ? '<span class="bmi-chip is-' + bmi.tone + '">' + bmi.category + '</span>' : '';
-    var fatValue = fat ? K.formatWeight(fat.bodyFat) + '<small>%</small>' : '<span class="body-missing">—</span>';
+    var fatValue = fat ? K.formatPercent(fat.bodyFat) + '<small>%</small>' : '<span class="body-missing">—</span>';
     var fatSub = fatInfo.enough ? K.t('共 ') + fatInfo.count + K.t(' 次记录') : fat ? K.t('首次记录') : K.t('编辑记录时可补填');
     return '' +
       '<section class="section" aria-labelledby="bodyTitle">' +
@@ -118,8 +118,8 @@
   function previewHtml() {
     var pts = K.rangePoints('30d');
     if (!pts.length) return '';
-    var change = pts.length >= 2 ? K.round1(pts[pts.length - 1].weight - pts[0].weight) : null;
-    var value = change == null ? '—' : K.signed(change, 1);
+    var change = pts.length >= 2 ? K.round4(pts[pts.length - 1].weight - pts[0].weight) : null;
+    var value = change == null ? '—' : K.signed(change, 2);
     return '' +
       '<section class="section" aria-labelledby="previewTitle">' +
         '<div class="section-heading">' +

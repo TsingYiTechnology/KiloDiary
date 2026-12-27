@@ -114,7 +114,7 @@
 
   function journeyHtml(sum) {
     var first = sum.first, latest = sum.latest;
-    var deltaText = sum.totalChange == null ? '0.0' : K.signed(sum.totalChange, 1);
+    var deltaText = sum.totalChange == null ? '0.00' : K.signed(sum.totalChange, 2);
     return '' +
       K.t('<div class="journey-card card" aria-label="从 ') + K.formatWeight(first.weight) + K.t(' 公斤到 ') + K.formatWeight(latest.weight) + K.t(' 公斤">') +
         '<div class="journey-cell">' +
@@ -137,8 +137,8 @@
 
   function chartCardHtml(model, spec, selectedId) {
     var pts = model.points;
-    var rangeChange = pts.length >= 2 ? K.round1(pts[pts.length - 1].weight - pts[0].weight) : null;
-    var rangeText = rangeChange == null ? '—' : K.signed(rangeChange, 1);
+    var rangeChange = pts.length >= 2 ? K.round4(pts[pts.length - 1].weight - pts[0].weight) : null;
+    var rangeText = rangeChange == null ? '—' : K.signed(rangeChange, 2);
     var rangeClass = rangeChange == null ? '' : rangeChange < 0 ? ' is-good' : rangeChange > 0 ? ' is-warm' : '';
     var tabs = K.RANGES.map(function (r) {
       var on = r.id === spec.id;
@@ -175,7 +175,7 @@
   }
 
   function paceHtml(pace) {
-    var weekly = pace.enough ? K.signed(pace.weekly, 1) : '—';
+    var weekly = pace.enough ? K.signed(pace.weekly, 2) : '—';
     return '' +
       K.t('<article class="pace-card" aria-label="近 30 天节奏：') + K.esc(pace.title) + '">' +
         '<div class="pace-head">' +
@@ -217,9 +217,9 @@
     }
     var chipText = fat.enough ? (fat.change === 0 ? K.t('与首次持平') : K.t('较首次 ') + K.signed(fat.change, 1) + K.t(' 个百分点')) : K.t('首次记录');
     return '' +
-      K.t('<div class="fat-card card" aria-label="体脂率 ') + K.formatWeight(fat.latest.bodyFat) + '%">' +
+      K.t('<div class="fat-card card" aria-label="体脂率 ') + K.formatPercent(fat.latest.bodyFat) + '%">' +
         '<div class="fat-top">' +
-          K.t('<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value">') + K.formatWeight(fat.latest.bodyFat) + '<span>%</span></div></div>' +
+          K.t('<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value">') + K.formatPercent(fat.latest.bodyFat) + '<span>%</span></div></div>' +
           '<span class="fat-chip">' + chipText + '</span>' +
         '</div>' +
         K.t('<p class="fat-note">来自 ') + K.formatCn(fat.latest.date, false) + K.t(' 的记录。体脂率受测量设备与时间影响，建议在相同条件下测量。</p>') +

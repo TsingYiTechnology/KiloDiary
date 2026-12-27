@@ -217,7 +217,13 @@
   K.themeName = function (theme) { return K.t(theme.name); };
   K.themeMood = function (theme) { return K.t(theme.mood); };
   K.ym = function (s) { return s.slice(0, 7); };
-  K.formatWeight = function (v) { return Number(v).toFixed(1); };
+  K.formatWeight = function (v) { return Number(v).toFixed(2); };
+  K.formatPercent = function (v) { return Number(v).toFixed(1); };
+  K.formatWeightInput = function (v) {
+    var m = K.round4(v).toFixed(4).match(/^(\d+)\.(\d{2})(\d{2})$/);
+    if (!m) return String(v);
+    return m[1] + '.' + m[2] + m[3].replace(/0+$/, '');
+  };
   K.signed = function (v, digits) {
     var d = digits == null ? 1 : digits;
     var eps = 0.5 * Math.pow(10, -d);
@@ -227,6 +233,12 @@
     return (0).toFixed(d);
   };
   K.round1 = function (v) { return Math.round(v * 10) / 10; };
+  K.round4 = function (v) {
+    var n = Number(v);
+    if (!isFinite(n)) return n;
+    var abs = Math.round((Math.abs(n) + Number.EPSILON) * 10000) / 10000;
+    return n < 0 ? -abs : abs;
+  };
   K.isValidTime = function (time) { return typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time); };
   K.minutesToTime = function (total) {
     var mins = ((Math.round(total) % 1440) + 1440) % 1440;
@@ -264,7 +276,7 @@
     if (isNaN(parsed.getTime()) || K.toYmd(parsed) !== raw.date) return null;
     var weight = Number(raw.weight);
     if (!isFinite(weight) || weight < 30 || weight > 300) return null;
-    weight = K.round1(weight);
+    weight = K.round4(weight);
     var bodyFat = null;
     if (raw.bodyFat !== undefined && raw.bodyFat !== null && raw.bodyFat !== '') {
       var fat = Number(raw.bodyFat);
@@ -293,7 +305,7 @@
   K.normalizeProfile = function (raw) {
     var goal = raw && isFinite(Number(raw.goal)) ? Number(raw.goal) : K.DEFAULT_PROFILE.goal;
     var height = raw && isFinite(Number(raw.height)) ? Number(raw.height) : K.DEFAULT_PROFILE.height;
-    goal = Math.min(300, Math.max(30, K.round1(goal)));
+    goal = Math.min(300, Math.max(30, K.round4(goal)));
     height = Math.min(220, Math.max(120, Math.round(height)));
     return { goal: goal, height: height };
   };
@@ -482,19 +494,19 @@
     var goal = K.state.profile.goal;
     var result = {
       first: first, latest: latest, previous: previous, goal: goal,
-      totalChange: first && latest ? K.round1(latest.weight - first.weight) : null,
-      latestChange: previous && latest ? K.round1(latest.weight - previous.weight) : null,
+      totalChange: first && latest ? K.round4(latest.weight - first.weight) : null,
+      latestChange: previous && latest ? K.round4(latest.weight - previous.weight) : null,
       goalReached: false, toward: 0, remaining: null, totalNeed: 0, progress: 0, progressPct: 0,
       todayRecord: K.findByDate(K.todayKey())
     };
     if (first && latest) {
       var direction = goal >= first.weight ? 1 : -1;
-      result.totalNeed = Math.abs(goal - first.weight);
-      result.toward = K.round1((latest.weight - first.weight) * direction);
-      result.remaining = K.round1(Math.abs(goal - latest.weight));
-      result.goalReached = Math.abs(goal - latest.weight) < 0.05;
+      result.totalNeed = K.round4(Math.abs(goal - first.weight));
+      result.toward = K.round4((latest.weight - first.weight) * direction);
+      result.remaining = K.round4(Math.abs(goal - latest.weight));
+      result.goalReached = Math.abs(goal - latest.weight) < 0.005;
       if (result.goalReached) result.progress = 1;
-      else if (result.totalNeed < 0.05) result.progress = 0;
+      else if (result.totalNeed < 0.005) result.progress = 0;
       else result.progress = Math.max(0, Math.min(1, result.toward / result.totalNeed));
       result.progressPct = Math.round(result.progress * 100);
     }
@@ -546,7 +558,7 @@
     var num = 0, den = 0;
     for (var i = 0; i < xs.length; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) * (xs[i] - mx); }
     if (den === 0) return { enough: false, weekly: 0, title: K.t('多记录几天'), body: K.t('再记几笔，就能看清自己的节奏。'), level: 'calm' };
-    var weekly = K.round1((num / den) * 7);
+    var weekly = K.round4((num / den) * 7);
     var goalDir = records.length && K.state.profile.goal >= records[0].weight ? 1 : -1;
     var aligned = weekly * goalDir > 0;
     var absW = Math.abs(weekly);
@@ -558,9 +570,9 @@
       return { enough: true, weekly: weekly, title: absW < 0.08 ? K.t('步调很轻') : K.t('最近有一点波动'), body: K.t('体重会受水分、作息影响，继续记录，让趋势更清楚。'), level: 'calm' };
     }
     if (weekly * goalDir <= 0.75) {
-      return { enough: true, weekly: weekly, title: K.t('节奏刚刚好'), body: K.t('近 30 天平均每周变化 ') + K.signed(weekly, 1) + K.t(' kg，稳稳地朝目标前进。'), level: 'steady' };
+      return { enough: true, weekly: weekly, title: K.t('节奏刚刚好'), body: K.t('近 30 天平均每周变化 ') + K.signed(weekly, 2) + K.t(' kg，稳稳地朝目标前进。'), level: 'steady' };
     }
-    return { enough: true, weekly: weekly, title: K.t('慢一点，也没关系'), body: K.t('近 30 天平均每周变化 ') + K.signed(weekly, 1) + K.t(' kg，记得好好吃饭，不必着急。'), level: 'calm' };
+    return { enough: true, weekly: weekly, title: K.t('慢一点，也没关系'), body: K.t('近 30 天平均每周变化 ') + K.signed(weekly, 2) + K.t(' kg，记得好好吃饭，不必着急。'), level: 'calm' };
   };
 
   K.smoothPath = function (points) {
@@ -641,7 +653,7 @@
     for (var v = best.min; v <= best.max + 1e-9; v += best.step) {
       var val = Math.round(v * 100) / 100;
       var yy = top + ((best.max - val) / (best.max - best.min)) * plotH;
-      model.ticks.push({ value: val, y: yy, label: val.toFixed(1) });
+      model.ticks.push({ value: val, y: yy, label: val.toFixed(2) });
     }
     model.points = pts.map(function (r) {
       var n = K.dayNum(r.date);
@@ -935,14 +947,14 @@
   K.recordRowHtml = function (record) {
     var idx = K.indexOfId(record.id);
     var prev = idx > 0 ? K.state.records[idx - 1] : null;
-    var delta = prev ? K.round1(record.weight - prev.weight) : null;
+    var delta = prev ? K.round4(record.weight - prev.weight) : null;
     var deltaClass = delta == null ? 'is-flat' : delta < 0 ? 'is-down' : delta > 0 ? 'is-up' : 'is-flat';
-    var deltaText = delta == null ? K.t('首条') : delta === 0 ? K.t('持平') : (delta < 0 ? '↓' : '↑') + ' ' + Math.abs(delta).toFixed(1);
+    var deltaText = delta == null ? K.t('首条') : delta === 0 ? K.t('持平') : (delta < 0 ? '↓' : '↑') + ' ' + Math.abs(delta).toFixed(2);
     var tags = record.tags.slice(0, 2).map(function (t) { return '<span class="tag-mini">' + K.esc(K.t(t)) + '</span>'; }).join('');
-    var fatChip = record.bodyFat != null ? K.t('<span class="record-fat">体脂 ') + K.formatWeight(record.bodyFat) + '%</span>' : '';
+    var fatChip = record.bodyFat != null ? K.t('<span class="record-fat">体脂 ') + K.formatPercent(record.bodyFat) + '%</span>' : '';
     var d = K.parseYmd(record.date);
     var note = record.note ? '<span class="record-note">' + K.esc(K.t(record.note)) + '</span>' : '';
-    var aria = K.formatCn(record.date) + K.t('，') + K.recordWhenText(record) + K.t('，') + K.formatWeight(record.weight) + K.t(' 公斤') + (record.bodyFat != null ? K.t('，体脂率 ') + K.formatWeight(record.bodyFat) + '%' : '') + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(1) + K.t(' 公斤'))) + K.t('，点击编辑');
+    var aria = K.formatCn(record.date) + K.t('，') + K.recordWhenText(record) + K.t('，') + K.formatWeight(record.weight) + K.t(' 公斤') + (record.bodyFat != null ? K.t('，体脂率 ') + K.formatPercent(record.bodyFat) + '%' : '') + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(2) + K.t(' 公斤'))) + K.t('，点击编辑');
     return '' +
       '<button type="button" class="record-row" data-action="open-record" data-record-id="' + K.esc(record.id) + '" aria-label="' + K.esc(aria) + '">' +
         '<span class="record-date"><strong>' + d.getDate() + '</strong><small>' + K.weekdayShort(record.date) + '</small></span>' +
