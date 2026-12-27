@@ -6,6 +6,8 @@
 
 **首个正式发布版。** 上一正式版本：无（仓库此前没有 tag 或 GitHub Release，只有开发分支）。本版整合此前所有已合并功能，并加入本轮增强。
 
+> 发布更正（2026-12-27）：v1.0.0 只发布官方 clean 空白手账版 `KiloDiary.apk`；Demo 演示版不属于发布物，已从 Release 撤下，今后也不再发布。
+
 ### 新增
 
 - **体重与身体数据记录**：每日一条记录，支持体重（30–300 kg，±0.1 kg 微调）、可选体脂率（3–75%）、可选称重时间、标签和 60 字备注；支持编辑、删除与撤销。身高、目标体重、BMI 与体脂率在「今天」页集中展示。
@@ -15,17 +17,17 @@
 - **年 / 月 / 日日期选择器**：自定义日期入口、年份与月份下拉、月内日期网格；支持上月 / 下月、回到今天，未来日期不可选，Escape 只关闭日期选择器。
 - **四套配色主题**：奶油青柠、海盐蓝、蜜桃乌龙、雾紫；切换后立即生效并持久化，Android 状态栏与导航栏随主题同步。
 - **中文 / English 双语界面**：四个页面、记录面板、确认弹窗、日期星期月份、主题说明与提示均可即时切换并持久化，语言也写入备份。
-- **紧凑本地存储 v2**：`localStorage` 改用短键数组格式；37 条 Demo 的状态从 4,689 字符 / 4,937 字节降至 1,749 字符 / 1,809 字节（约 -63%）。旧版完整 JSON 状态在首次读取时自动迁移。
+- **紧凑本地存储 v2**：`localStorage` 改用短键数组格式；37 条开发样例的状态从 4,689 字符 / 4,937 字节降至 1,749 字符 / 1,809 字节（约 -63%）。旧版完整 JSON 状态在首次读取时自动迁移。
 - **文字入场动效**：今天、趋势、记录、我的四页的标题、日期行、说明、数字和区块标题有错落的淡入 / 上浮 / 模糊消散动效，并在 `prefers-reduced-motion: reduce` 下完全停用。
 - **备份与恢复**：导出可读 JSON 备份（schema 2）；导入前校验并二次确认；兼容旧 schema 1 备份（无时间字段按原时段回退）。
-- **双构建**：`KiloDiary.apk` clean 空白版（首次启动 0 条记录，先设置身高与目标）和 `KiloDiary-demo.apk` 演示版（37 条示例记录，可恢复演示）。
+- **单一官方安装包**：只发布 `KiloDiary.apk`（clean 空白手账，首次启动 0 条记录，先设置身高与目标）。带示例数据的 Demo 演示版不随 Release 发布，今后也不发布。
 - **Android 集成**：真实 WebView 壳；原生 MediaStore 导出到「下载/KiloDiary」；系统文件选择器导入；硬件返回键分层关闭；应用不申请任何权限。
 - **跨平台移植性评估**：新增 `docs/PORTABILITY.md`，比较 PWA / Capacitor / Tauri / Flutter / React Native，并记录风险、粗略工作量与未来验收门槛（仅评估，未移植）。
 
 ### 变更
 
 - 日期输入由原生日期控件改为自定义年 / 月 / 日选择器。
-- 安装包定名为 `KiloDiary.apk`（clean）与 `KiloDiary-demo.apk`（demo），默认构建 demo，`-Variant clean` 构建空白版；版本统一为 `1.0.0` / `versionCode 1`。
+- 安装包定名为 `KiloDiary.apk`；`scripts/build.ps1` 默认构建 clean 官方版，`-Variant demo` 仅保留给本机端到端测试的开发样例夹具（不发布）。版本统一为 `1.0.0` / `versionCode 1`。
 - `dist/` 构建产物不再纳入 Git 跟踪；正式安装包改由 GitHub Release 附件分发。
 - 应用内「我的」页尾新增 GitHub 源代码仓库标注；顶栏只保留品牌标识。
 
@@ -36,16 +38,17 @@
 ### 移除
 
 - 移除仓库对 `dist/` APK 的版本跟踪（安装包不再入库）。
+- 从 v1.0.0 Release 撤下 `KiloDiary-demo.apk`、双构建下载说明及 Demo 校验值；官方发布面只保留 `KiloDiary.apk`。Demo 演示版今后不再发布。
 
 ### 兼容性与升级
 
 - 旧版完整 `localStorage` state JSON 会自动迁移为 v2 紧凑格式，无需手动操作。
 - 旧 schema 1 备份可导入：缺 `bodyFat` 显示为 —；缺 `time` 字段的旧记录按原时段回退；显式 `time:null` / `slot:null` 保留为未知时间。
-- clean 空白版首次启动若读到未改动过的 Demo 示例状态（`sample=true`），会丢弃示例并回到首次设置；手动记录或导入的数据会保留。
+- 官方 clean 构建首次启动若读到旧开发夹具留下的未改动示例状态（`sample=true`），会丢弃示例并回到首次设置；手动记录或导入的数据会保留。
 - 无已知破坏性升级步骤；包名仍为 `com.kilodiary.app`。
 
 ### 验收
 
-- 浏览器 E2E：Demo 245 项、clean 41 项、双语 108 项、本轮新功能 97 项，全部通过且无未捕获异常。
-- Android E2E：Demo 60 项、clean 30 项，全部通过；并在真实 Android WebView 中实测跨年选日与无时间记录保存。
-- 最终 APK：`KiloDiary.apk` 91,524 字节（SHA-256 `A148D0DBAA18BA72137D22B6F28CDA734E07C4506503399472EF898F235E1845`）；`KiloDiary-demo.apk` 91,524 字节（SHA-256 `8E4E69A0291361441BBB74CCF4D695A38A8D18CE4073633C6F3F8EC3DC87F6AD`）。
+- 浏览器 E2E：开发样例基线 245 项、clean 41 项、双语 108 项、本轮新功能 97 项，全部通过且无未捕获异常。
+- Android E2E：开发样例基线 60 项、clean 30 项，全部通过；并在真实 Android WebView 中实测跨年选日与无时间记录保存。
+- 最终 APK：唯一发布的 `KiloDiary.apk` 91,524 字节（SHA-256 `FFFEEE1876ABCF33F8C9BCB0610055B822EB18ABB4E835B55FDEBCF7059C3D8D`；已去掉应用 meta 描述中的 Demo 字样后用默认 clean 重新构建）。
