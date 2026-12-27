@@ -217,6 +217,13 @@ let state = await getState();
 check(state.records.length === 37, 'fresh demo seeds 37 records');
 check(state.profile.goal === 58 && state.profile.height === 165, 'fresh demo profile is goal 58 kg / height 165 cm');
 check(state.sample === true, 'fresh demo is flagged as sample data');
+check(state.appearance && state.appearance.themeId === 'cream', 'fresh demo starts with the cream theme');
+check(state.records[0].bodyFat === 29.8 && state.records[state.records.length - 1].bodyFat === 26.7, 'seed records carry a gradual body-fat series');
+check(state.records.every((r) => /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)), 'seed records carry minute-precision weigh times');
+check(await ev(() => window.Kilo.state.records.every((r) => window.Kilo.slotForTime(r.time) === r.slot)), 'seed period labels are derived from the exact times');
+check((await count('.topbar .icon-btn')) === 0, 'top-right settings button is removed from every screen');
+check((await count('.topbar [data-tab="profile"]')) === 0, 'topbar no longer has a profile shortcut; the bottom tab remains');
+check((await count('.tab[data-tab="profile"]')) === 1, 'bottom navigation still reaches Profile');
 check((await text('.hero-number')) === '62.4', 'hero weight is 62.4 kg');
 check((await text('.hero-status')).includes('今天还未记录'), 'hero shows not-yet-logged state');
 check((await text('.hero-cta')).includes('记录今日体重'), 'hero offers log-today CTA');
@@ -225,6 +232,13 @@ check((await text('.hero-progress-labels')).includes('还差 4.4 kg'), 'goal pro
 check((await ev(() => document.querySelector('.progress-track').getAttribute('aria-valuenow'))) === '41', 'goal progress is 41%');
 check((await count('.tab')) === 4, 'four bottom tabs are present');
 check(await ev(() => document.querySelector('.hero-number').getBoundingClientRect().height > 40), 'hero weight is rendered at display size');
+check((await count('#bodyCard .body-cell')) === 4, 'Today body snapshot has four metric cells');
+{
+  const bodyText = await text('#bodyCard');
+  check(bodyText.includes('身高') && bodyText.includes('165') && bodyText.includes('体重') && bodyText.includes('62.4'), 'body snapshot shows height 165 cm and weight 62.4 kg');
+  check(bodyText.includes('BMI') && bodyText.includes('22.9') && bodyText.includes('正常范围'), 'body snapshot shows BMI 22.9 in the normal range');
+  check(bodyText.includes('体脂率') && bodyText.includes('26.7'), 'body snapshot shows latest body fat 26.7%');
+}
 await checkNoOverflow('today (fresh)');
 await screenshot('01-today.png');
 
@@ -235,6 +249,9 @@ await sleep(260);
 check(await ev(() => document.activeElement && document.activeElement.id === 'weightInput'), 'weight input receives focus when sheet opens');
 check((await ev(() => document.querySelector('#weightInput').value)) === '62.4', 'new record prefills last known weight');
 check((await ev(() => document.querySelector('#dateInput').value)) === today, 'new record defaults to today');
+check(await ev(() => /^([01]\d|2[0-3]):[0-5]\d$/.test(document.querySelector('#timeInput').value)), 'new record starts with a valid hour:minute weigh time');
+check((await text('#timePeriodLabel')) === (await ev(() => window.Kilo.SLOT_LABELS[window.Kilo.slotForTime(document.querySelector('#timeInput').value)])), 'time badge matches the entered hour');
+check((await ev(() => document.querySelector('#bodyFatInput').value)) === '', 'new record leaves optional body fat blank');
 check((await text('#recordSheetTitle')) === '记录体重', 'record sheet title is 记录体重');
 check(await ev(() => document.querySelector('#deleteRecordBtn').hidden === true), 'delete action is hidden for a new record');
 await screenshot('05-record-sheet.png');
@@ -247,6 +264,19 @@ check((await getState()).records.length === 37, 'invalid weight is not saved');
 check(await ev(() => document.querySelector('#recordSheet').classList.contains('is-open')), 'record sheet stays open after validation error');
 
 await setInput('#weightInput', '62.1');
+await setInput('#bodyFatInput', '80');
+await ev(() => document.querySelector('#recordForm').requestSubmit());
+await sleep(160);
+check((await text('#recordFormError')).includes('体脂率'), 'out-of-range body fat shows a validation message');
+check((await getState()).records.length === 37, 'invalid body fat is not saved');
+await setInput('#bodyFatInput', '26.4');
+await setInput('#timeInput', '21:07');
+await sleep(80);
+check((await text('#timePeriodLabel')) === '睡前', 'entering 21:07 classifies the period as 睡前');
+await setInput('#timeInput', '07:35');
+await sleep(80);
+check((await text('#timePeriodLabel')) === '晨起', 'entering 07:35 classifies the period as 晨起');
+check(await ev(() => document.querySelector('#recordFormError').hidden), 'correcting input clears the record error');
 await click('.tag-chip[data-tag="空腹"]');
 await setInput('#noteInput', '今天状态不错');
 check((await text('#noteCount')) === '6/60', 'note character counter updates live');
@@ -256,11 +286,14 @@ state = await getState();
 let todayRecord = state.records.find((r) => r.date === today);
 check(state.records.length === 38, 'saving a new day adds one record');
 check(todayRecord && todayRecord.weight === 62.1, 'new record stores weight 62.1 kg');
+check(todayRecord.bodyFat === 26.4, 'new record stores body fat 26.4%');
+check(todayRecord.time === '07:35' && todayRecord.slot === 'morning', 'new record stores exact time 07:35 and derives 晨起');
 check(todayRecord.tags.includes('空腹') && todayRecord.note === '今天状态不错', 'new record stores tags and note');
 check(await ev(() => !document.querySelector('#recordSheet').classList.contains('is-open')), 'record sheet closes after save');
-check((await text('.hero-status')).includes('今天已记录'), 'hero status updates to 今天已记录');
+check((await text('.hero-status')).includes('今天已记录 · 07:35'), 'hero status updates with the recorded time');
 check((await text('.hero-cta')).includes('更新今日记录'), 'hero CTA switches to update state');
 check((await text('.toast-text')).includes('已记下 62.1 kg'), 'toast confirms the saved weight');
+check((await text('#bodyCard')).includes('26.4') && (await text('.body-cell:nth-child(3)')).includes('22.8'), 'Today body snapshot reflects new body fat and recomputed BMI');
 await checkNoOverflow('today after save');
 
 /* ---------- Edit + step adjustment ---------- */
@@ -270,12 +303,15 @@ await sleep(240);
 check((await text('#recordSheetTitle')) === '编辑记录', 'existing record opens in edit mode');
 check(await ev(() => !document.querySelector('#deleteRecordBtn').hidden), 'delete action is visible in edit mode');
 check((await ev(() => document.querySelector('#weightInput').value)) === '62.1', 'edit form shows recorded weight');
+check((await ev(() => document.querySelector('#bodyFatInput').value)) === '26.4' && (await ev(() => document.querySelector('#timeInput').value)) === '07:35', 'edit form restores body fat and exact time');
 await click('[data-action="weight-down"]');
 check((await ev(() => document.querySelector('#weightInput').value)) === '62.0', 'minus step decreases weight by 0.1 kg');
 await ev(() => document.querySelector('#recordForm').requestSubmit());
 await sleep(380);
 state = await getState();
-check(state.records.find((r) => r.date === today).weight === 62.0, 'edited weight is saved');
+let editedToday = state.records.find((r) => r.date === today);
+check(editedToday.weight === 62.0, 'edited weight is saved');
+check(editedToday.bodyFat === 26.4 && editedToday.time === '07:35' && editedToday.slot === 'morning', 'editing weight keeps body fat and exact time');
 check((await text('.toast-text')) === '记录已更新', 'toast confirms record update');
 
 /* ---------- Delete, cancel, undo ---------- */
@@ -300,6 +336,7 @@ await click('.toast-action');
 await sleep(380);
 state = await getState();
 check(state.records.length === 38 && state.records.find((r) => r.date === today).weight === 62.0, 'undo restores the deleted record');
+check(state.records.find((r) => r.date === today).bodyFat === 26.4 && state.records.find((r) => r.date === today).time === '07:35', 'undo restores body fat and weigh time too');
 check((await text('.toast-text')) === '已撤销删除', 'undo confirmation toast is shown');
 
 /* ---------- Hardware back contract ---------- */
@@ -321,16 +358,19 @@ check((await text('.segmented button.is-active')) === '30天', '30-day range is 
 check((await count('#trendChartWrap .chart-point')) === 20, 'chart plots one point per record in range');
 check(await ev(() => document.querySelector('#trendChartWrap .chart-point.is-selected').getAttribute('data-point-id') === window.Kilo.state.records[window.Kilo.state.records.length - 1].id), 'latest point is highlighted by default');
 check(await ev(() => document.querySelector('#trendTip').hidden === true), 'chart tooltip stays hidden until user interaction');
+await waitFor(() => { const line = document.querySelector('#trendChartWrap .chart-line'); return !!line && parseFloat(getComputedStyle(line).strokeDashoffset) <= 0.001; }, [], 4000);
 await checkNoOverflow('trend (30d)');
 await screenshot('02-trend.png');
 await ev(() => { const wrap = document.querySelector('#trendChartWrap'); wrap.focus(); wrap.dispatchEvent(new FocusEvent('focus')); return true; });
 await sleep(220);
 check((await text('#trendTipWeight')) === '62.4', 'focusing chart reveals tooltip with latest weight');
-check((await text('#trendTipMeta')) === (await ev(() => window.Kilo.formatCn(window.Kilo.addDays(window.Kilo.todayKey(), -1), false) + ' · 晨起')), 'tooltip shows selected date and slot');
+check((await text('#trendTipMeta')) === (await ev(() => { var K = window.Kilo; var r = K.state.records[K.state.records.length - 1]; return K.formatCn(r.date, false) + ' ' + r.time + ' · ' + K.SLOT_LABELS[r.slot]; })), 'tooltip shows selected date, exact time and period');
 check((await text('.pace-title h2')) === '节奏刚刚好', 'pace insight reads 节奏刚刚好');
 check((await text('.pace-stat strong')) === MINUS + '0.3', 'pace insight reports about −0.3 kg per week');
 check((await text('.bmi-value')) === '22.9', 'BMI is 22.9 for 62.4 kg / 165 cm');
 check((await text('.bmi-chip')) === '正常范围', 'BMI category is 正常范围');
+check((await text('.fat-value')) === '26.7%', 'body fat insight shows latest 26.7%');
+check((await text('.fat-chip')).includes('较首次') && (await text('.fat-chip')).includes(MINUS + '3.1') && (await text('.fat-chip')).includes('个百分点'), 'body fat card shows −3.1 percentage points since first log');
 check((await text('.stat-triple')).includes('63.7'), 'range stats include the 30-day maximum 63.7');
 
 await ev(() => {
@@ -372,6 +412,8 @@ const nowForTitle = await ev(() => { const d = new Date(); return d.getFullYear(
 check(monthHead === nowForTitle, 'calendar opens on the current month');
 check((await count('.cal-day.has-record')) > 0, 'calendar marks seeded weigh-in days');
 check(await ev(() => !!document.querySelector('.cal-day.is-today') && !document.querySelector('.cal-day.is-today').classList.contains('has-record')), 'today is outlined and has no record in fresh demo');
+check(await ev(() => /^\d{2}:\d{2} · (晨起|日间|睡前)$/.test(document.querySelector('.record-row .record-slot').textContent.trim())), 'history rows show exact time and derived period');
+check(await ev(() => document.querySelectorAll('.record-row .record-fat').length > 0), 'history rows show recorded body fat');
 check(await ev(() => document.querySelector('[data-action="cal-next"]').disabled === true), 'next-month button is disabled on current month');
 await checkNoOverflow('history');
 await screenshot('03-history.png');
@@ -417,19 +459,87 @@ check((await text('.goal-grid')).includes('21.3'), 'goal card shows target BMI 2
 await checkNoOverflow('profile');
 await screenshot('04-profile.png');
 
+/* Theme picker: apply, verify, persist across reload */
+check((await count('.theme-option')) === 4, 'Profile offers four color themes');
+check((await text('#currentThemeName')) === '奶油青柠', 'Profile labels the default theme 奶油青柠');
+check(await ev(() => document.querySelector('.theme-option.is-active')?.getAttribute('data-theme-id') === 'cream' && document.querySelector('.theme-option[data-theme-id="cream"]').getAttribute('aria-pressed') === 'true'), 'cream option is active and aria-pressed');
+check(await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--lime').trim() === '#D7F77E'), 'default cream/lime palette token is in effect');
+for (const [id, name] of [['peach', '蜜桃乌龙'], ['mist', '雾紫']]) {
+  await click('.theme-option[data-theme-id="' + id + '"]');
+  await sleep(260);
+  check((await getState()).appearance.themeId === id && await ev((value) => document.documentElement.dataset.theme === value, id), name + ' theme applies and persists');
+  check((await text('#currentThemeName')) === name && await ev(() => document.querySelectorAll('.theme-option.is-active').length === 1), name + ' is the single active theme');
+}
+await click('.theme-option[data-theme-id="sea"]');
+await sleep(450);
+state = await getState();
+check(state.appearance.themeId === 'sea', 'choosing 海盐蓝 persists the theme id in state');
+check(await ev(() => document.documentElement.dataset.theme === 'sea'), 'sea palette is applied to the document');
+check((await text('#currentThemeName')) === '海盐蓝', 'current theme label updates immediately');
+check(await ev(() => document.querySelector('.theme-option.is-active')?.getAttribute('data-theme-id') === 'sea' && document.querySelector('.theme-option[data-theme-id="sea"]').getAttribute('aria-pressed') === 'true'), 'sea option becomes active and aria-pressed');
+check((await text('.toast-text')).includes('海盐蓝'), 'theme switch is confirmed by toast');
+check(await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--lime').trim() === '#9FE5DE'), 'sea accent token is applied');
+check(await ev(() => getComputedStyle(document.querySelector('#trendChartWrap .chart-line')).stroke === 'rgb(18, 62, 74)'), 'trend chart line follows the selected palette');
+check(await ev(() => !document.querySelector('#screen-profile').classList.contains('is-active')) === false, 'theme switch keeps Profile active');
+await click('.tab[data-tab="today"]');
+await sleep(300);
+await checkNoOverflow('today (sea theme)');
+await sleep(2400);
+await screenshot('06-today-sea.png');
+const seaReload = cdp.once('Page.loadEventFired');
+await ev(() => { location.reload(); return true; });
+await seaReload;
+await waitBoot();
+await sleep(300);
+state = await getState();
+check(state.appearance.themeId === 'sea' && await ev(() => document.documentElement.dataset.theme === 'sea'), 'sea theme survives a page reload');
+check(await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--cream').trim() === '#EDF5F5'), 'reloaded page applies the sea background token');
+await click('.tab[data-tab="profile"]');
+await sleep(320);
+check(await ev(() => document.querySelector('.theme-option.is-active')?.getAttribute('data-theme-id') === 'sea'), 'reloaded Profile shows sea as active');
+
 /* Backup validation in-page */
 const backupCheck = await ev(() => {
   const K = window.Kilo;
   const backup = K.buildBackup();
+  const clone = () => JSON.parse(JSON.stringify(backup));
   const ok = K.validateBackup(JSON.stringify(backup));
-  const bad = K.validateBackup(JSON.stringify(Object.assign({}, backup, { schema: 2 })));
+  const bad = K.validateBackup(JSON.stringify(Object.assign({}, backup, { schema: 3 })));
   const badApp = K.validateBackup(JSON.stringify(Object.assign({}, backup, { app: 'Other' })));
-  return { ok: ok.data.records.length, error: bad.error || '', appError: badApp.error || '', backup: backup };
+  const v1 = clone();
+  v1.schema = 1;
+  delete v1.appearance;
+  v1.records.forEach((r) => { delete r.bodyFat; delete r.time; delete r.bmi; });
+  const old = K.validateBackup(JSON.stringify(v1));
+  const fat = clone(); fat.records[0].bodyFat = 90;
+  const badFat = K.validateBackup(JSON.stringify(fat));
+  const time = clone(); time.records[0].time = '25:61';
+  const badTime = K.validateBackup(JSON.stringify(time));
+  const theme = clone(); theme.appearance = { themeId: 'neon' };
+  const badTheme = K.validateBackup(JSON.stringify(theme));
+  return {
+    ok: ok.data.records.length, error: bad.error || '', appError: badApp.error || '', backup: backup,
+    oldOk: old.data ? old.data.records.length : -1,
+    oldFat: old.data ? old.data.records[0].bodyFat : 'missing',
+    oldTime: old.data ? old.data.records[0].time : '',
+    oldSlot: old.data ? old.data.records[0].slot : '',
+    fatError: badFat.error || '', timeError: badTime.error || '', themeError: badTheme.error || ''
+  };
 });
 check(backupCheck.ok === 37, 'backup builder round-trips 37 records through validation');
 check(backupCheck.error.includes('版本'), 'unsupported backup schema is rejected');
 check(backupCheck.appError.includes('KiloDiary'), 'foreign backup app marker is rejected');
-check(backupCheck.backup.app === 'KiloDiary' && backupCheck.backup.schema === 1, 'backup payload has app and schema markers');
+check(backupCheck.backup.app === 'KiloDiary' && backupCheck.backup.schema === 2, 'backup payload has app and schema 2 markers');
+check(backupCheck.backup.appearance.themeId === 'sea', 'backup carries the selected sea theme');
+check(backupCheck.backup.profile.height === 165 && backupCheck.backup.profile.goal === 58, 'backup includes height and goal');
+check(backupCheck.backup.records.every((r) => /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) && typeof r.bodyFat === 'number' && typeof r.bmi === 'number'), 'every backup row includes exact time, body fat and computed BMI');
+check(backupCheck.backup.records[backupCheck.backup.records.length - 1].bodyFat === 26.7 && backupCheck.backup.records[backupCheck.backup.records.length - 1].bmi === 22.9, 'latest backup row carries body fat 26.7 and BMI 22.9');
+check(backupCheck.oldOk === 37, 'schema 1 backups still validate');
+check(backupCheck.oldFat === null, 'legacy records normalize without invented body fat');
+check(/^([01]\d|2[0-3]):[0-5]\d$/.test(backupCheck.oldTime) && ['morning', 'afternoon', 'evening'].includes(backupCheck.oldSlot), 'legacy records receive a fallback time and matching period');
+check(backupCheck.fatError.includes('体脂率'), 'out-of-range body fat in a backup is rejected');
+check(backupCheck.timeError.includes('称重时间'), 'invalid backup weigh time is rejected');
+check(backupCheck.themeError.includes('配色主题'), 'unknown appearance theme is rejected');
 
 /* Export download (headless browser) */
 await click('[data-action="export-backup"]');
@@ -437,7 +547,9 @@ await sleep(1200);
 const downloadFiles = (await fs.readdir(DL)).filter((name) => name.endsWith('.json'));
 if (downloadFiles.length) {
   const exported = JSON.parse(await fs.readFile(path.join(DL, downloadFiles[0]), 'utf8'));
-  check(exported.app === 'KiloDiary' && exported.records.length === 37, 'export button downloads a valid 37-record backup JSON');
+  check(exported.app === 'KiloDiary' && exported.schema === 2 && exported.records.length === 37, 'export button downloads a valid schema 2, 37-record backup JSON');
+  check(exported.appearance && exported.appearance.themeId === 'sea', 'exported backup remembers the sea theme');
+  check(exported.records.every((r) => typeof r.weight === 'number' && typeof r.bmi === 'number' && typeof r.bodyFat === 'number' && /^\d{2}:\d{2}$/.test(r.time)), 'exported rows include weight, BMI, body fat and time');
 } else {
   info('export download not captured in headless', await fs.readdir(DL));
 }
@@ -455,6 +567,8 @@ await sleep(400);
 state = await getState();
 check(state.profile.goal === 56.5 && state.profile.height === 170, 'profile edits persist goal and height');
 check((await text('.goal-grid')).includes('56.5') && (await text('.goal-grid')).includes('170'), 'profile card reflects edited goal and height');
+check((await text('#bodyCard')).includes('170') && (await text('.body-cell:nth-child(1)')).includes('170'), 'Today body snapshot follows the edited height 170 cm');
+check((await text('.body-cell:nth-child(3)')).includes('21.6'), 'Today BMI recomputes to 21.6 for 62.4 kg / 170 cm');
 check((await text('.toast-text')) === '目标与身高已更新', 'profile save shows confirmation toast');
 
 /* Restore demo from confirmation dialog */
@@ -465,19 +579,20 @@ await click('#confirmOk');
 await sleep(420);
 state = await getState();
 check(state.records.length === 37 && state.profile.goal === 58 && state.profile.height === 165 && state.sample === true, 'reset demo restores canonical seed and profile');
+check(state.appearance.themeId === 'cream' && await ev(() => document.documentElement.dataset.theme === 'cream'), 'reset demo returns to the default cream theme');
+check(state.records[state.records.length - 1].bodyFat === 26.7 && state.records.every((r) => /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)), 'reset demo restores seeded body fat and times');
 check(await ev(() => window.Kilo.ui.activeTab === 'today'), 'reset demo returns to Today tab');
 
 /* Import through the real file input */
 await click('.tab[data-tab="profile"]');
 await sleep(260);
 const importFileCount = await ev((dateA, dateB) => {
-  const K = window.Kilo;
   const backup = {
-    app: 'KiloDiary', schema: 1, exportedAt: new Date().toISOString(),
-    profile: { goal: 65, height: 170 }, sample: false,
+    app: 'KiloDiary', schema: 2, exportedAt: new Date().toISOString(),
+    profile: { goal: 65, height: 170 }, appearance: { themeId: 'mist' }, sample: false,
     records: [
-      { id: 'imp-1', date: dateA, weight: 70, slot: 'morning', tags: ['空腹'], note: 'imported' },
-      { id: 'imp-2', date: dateB, weight: 69.4, slot: 'morning', tags: [], note: '' }
+      { id: 'imp-2', date: dateB, weight: 69.4, bodyFat: null, bmi: 24.0, time: '07:05', slot: 'morning', tags: [], note: '' },
+      { id: 'imp-1', date: dateA, weight: 70, bodyFat: 24.2, bmi: 24.2, time: '21:15', slot: 'evening', tags: ['空腹'], note: 'imported' }
     ]
   };
   const dt = new DataTransfer();
@@ -495,8 +610,15 @@ await click('#confirmOk');
 await sleep(450);
 state = await getState();
 check(state.records.length === 2 && state.profile.goal === 65 && state.profile.height === 170, 'import replaces state with backup data and profile');
+check(state.appearance.themeId === 'mist' && await ev(() => document.documentElement.dataset.theme === 'mist'), 'import applies the saved mist theme');
+const importedLatest = state.records.find((r) => r.id === 'imp-1');
+const importedOldest = state.records.find((r) => r.id === 'imp-2');
+check(importedLatest && importedLatest.bodyFat === 24.2 && importedLatest.time === '21:15' && importedLatest.slot === 'evening', 'import preserves body fat and exact evening time');
+check(importedOldest && importedOldest.bodyFat === null && importedOldest.time === '07:05' && importedOldest.slot === 'morning', 'import preserves an empty body fat and exact morning time');
 check(await ev(() => window.Kilo.ui.activeTab === 'today'), 'import returns to Today tab');
 check((await text('.hero-number')) === '70.0', 'Today shows the latest imported weight');
+check((await text('.body-cell:nth-child(1)')).includes('170') && (await text('.body-cell:nth-child(3)')).includes('24.2'), 'imported body snapshot uses new height and computes BMI 24.2');
+check((await text('#bodyCard')).includes('24.2') && (await text('.fat-value')) === '24.2%', 'imported body fat 24.2% appears in Today and Trend insights');
 check((await text('.profile-chip')) !== '演示数据', 'imported data is no longer flagged as demo');
 
 /* Invalid import is rejected without confirmation */
@@ -513,7 +635,8 @@ await ev(() => {
 await sleep(300);
 check(!(await ev(() => window.Kilo.ui.confirmOpen)), 'invalid import does not open confirmation');
 check((await text('.toast-text')).includes('导入失败'), 'invalid import shows an error toast');
-check((await getState()).records.length === 2, 'invalid import leaves current data intact');
+state = await getState();
+check(state.records.length === 2 && state.appearance.themeId === 'mist', 'invalid import leaves current data and theme intact');
 
 /* Restore demo again, then clear all and test empty states */
 await click('[data-action="reset-demo"]');
@@ -523,13 +646,14 @@ await sleep(380);
 await click('.tab[data-tab="profile"]');
 await sleep(260);
 check(await ev(() => window.Kilo.state.records.length === 37), 'reset demo works after import');
+check((await getState()).appearance.themeId === 'cream' && await ev(() => document.documentElement.dataset.theme === 'cream'), 'reset after import restores the cream theme');
 await click('[data-action="clear-all"]');
 await waitFor(() => document.querySelector('#confirmOverlay').classList.contains('is-open'));
 check((await text('#confirmMessage')).includes('37 条'), 'clear dialog reports the number of records to delete');
 await click('#confirmOk');
 await sleep(420);
 state = await getState();
-check(state.records.length === 0 && state.profile.goal === 58, 'clear-all deletes records but keeps profile');
+check(state.records.length === 0 && state.profile.goal === 58 && state.appearance.themeId === 'cream', 'clear-all deletes records but keeps profile and theme');
 check((await text('.hero-empty-title')).includes('第一笔记录'), 'Today shows a thoughtful empty hero after clear');
 check((await count('.empty-guide')) === 1, 'Today empty state shows how-it-works guide');
 await checkNoOverflow('today (empty)');
