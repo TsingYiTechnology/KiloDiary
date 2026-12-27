@@ -13,6 +13,7 @@
     return out;
   };
   K.STORE_KEY = 'kilodiary.state.v1';
+  K.REPO_URL = 'https://github.com/TsingYiTechnology/KiloDiary';
   K.SLOT_LABELS = { morning: '晨起', afternoon: '日间', evening: '睡前' };
   K.TAGS = ['空腹', '运动后', '大餐后', '正常饮食', '状态不错'];
   K.WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];

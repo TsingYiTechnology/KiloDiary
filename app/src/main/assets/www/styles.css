@@ -128,6 +128,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .inline-link:hover { color: #0D2F1F; }
 .disclaimer { margin: 14px 4px 0; color: var(--faint); font-size: 10.5px; line-height: 1.65; }
 .disclaimer.center { text-align: center; }
+.source-note { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 16px 4px 0; text-align: center; }
+.source-label { color: var(--muted); font-size: 10px; font-weight: 650; line-height: 1.5; letter-spacing: 0.12em; text-transform: uppercase; }
+.source-url { max-width: 100%; color: var(--forest); font-size: 10.5px; line-height: 1.55; text-align: center; text-decoration: underline; text-decoration-color: rgba(23, 63, 47, 0.28); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.source-url:hover { color: #0D2F1F; text-decoration-color: currentColor; }
 .page-footer { padding: 26px 4px 8px; color: #9AA298; font-size: 10.5px; line-height: 1.5; letter-spacing: 0.02em; text-align: center; }
 .page-footer span { margin: 0 3px; opacity: 0.65; }
 

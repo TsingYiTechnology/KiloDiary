@@ -336,6 +336,10 @@
         '<span class="privacy-icon">' + K.icon('lock', 19) + '</span>' +
         K.t('<div><strong>只属于你的记录</strong><p>无需账号，页面与数据全部离线保存在这台设备，不会上传云端；应用也不申请联网权限。</p></div>') +
       '</section>' +
+      '<div class="source-note">' +
+        '<span class="source-label">' + K.t('源代码') + '</span>' +
+        '<a class="source-url" href="' + K.REPO_URL + '" rel="noopener noreferrer" aria-label="' + K.esc(K.t('在浏览器中打开 KiloDiary 的 GitHub 仓库')) + '">' + K.REPO_URL + '</a>' +
+      '</div>' +
       K.t('<p class="disclaimer center">KiloDiary 仅用于日常体重管理记录，不构成医疗建议。</p>') +
       K.footerHtml(K.t('记录是给自己的，不是给别人的'));
 

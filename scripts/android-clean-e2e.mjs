@@ -9,7 +9,7 @@ const PACKAGE = 'com.kilodiary.app';
 const ACTIVITY = PACKAGE + '/.MainActivity';
 const DOCS = path.resolve('docs/screenshots');
 const ART = path.resolve('.work/test-artifacts');
-const APK = path.resolve('dist/KiloDiary-clean.apk');
+const APK = path.resolve('dist/KiloDiary.apk');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function run(args, opts = {}) {

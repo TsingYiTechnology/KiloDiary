@@ -380,7 +380,9 @@
       "已是当前语言": "This is already the selected language",
       "已切换语言": "Language switched",
       "备份的语言设置无效。": "The backup's language setting is invalid.",
-      "English": "English"
+      "English": "English",
+      "源代码": "Source code",
+      "在浏览器中打开 KiloDiary 的 GitHub 仓库": "Open the KiloDiary GitHub repository in your browser"
     }
   };
 })();

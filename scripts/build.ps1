@@ -65,7 +65,7 @@ $resDir = Join-Path $root 'app\src\main\res'
 $srcDir = Join-Path $root 'app\src\main\java'
 $assetsDir = Join-Path $root 'app\src\main\assets'
 $distDir = Join-Path $root 'dist'
-$outApk = if ($Variant -eq 'clean') { Join-Path $distDir 'KiloDiary-clean.apk' } else { Join-Path $distDir 'KiloDiary-demo.apk' }
+$outApk = if ($Variant -eq 'clean') { Join-Path $distDir 'KiloDiary.apk' } else { Join-Path $distDir 'KiloDiary-demo.apk' }
 
 if (Test-Path -LiteralPath $build) { Remove-Item -LiteralPath $build -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $gen, $classesDir, $dexDir, $distDir | Out-Null
