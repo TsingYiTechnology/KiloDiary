@@ -1,6 +1,6 @@
 # KiloDiary · 体重手账
 
-一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有四套可随时切换的配色主题，并支持 **中文 / English 双语界面**。推荐安装包为 `dist/KiloDiary.apk`（clean 空白版，首次启动没有任何预填体重记录）；另提供内置 37 条示例记录的 `dist/KiloDiary-demo.apk`。
+一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有四套可随时切换的配色主题，并支持 **中文 / English 双语界面**。运行本地构建后会在 `dist/` 生成 `KiloDiary.apk`（clean 空白版，首次启动没有任何预填体重记录）和内置 37 条示例记录的 `KiloDiary-demo.apk`。**`dist/` 是构建产物目录，不提交到 GitHub**。
 
 > 源代码仓库：[github.com/TsingYiTechnology/KiloDiary](https://github.com/TsingYiTechnology/KiloDiary)，应用内「我的」页尾也标注了地址。
 
@@ -58,10 +58,14 @@
 
 ### 选一个版本
 
-| 构建 | 安装包 | 首次启动 | SHA-256 |
+> **安装包不入库**：仓库只包含源码、脚本与截图。请先按下文「从源码构建」在本地生成 APK，`dist/` 已被 `.gitignore` 忽略。
+
+| 构建 | 本地构建产物 | 首次启动 | SHA-256（本次本机构建） |
 | --- | --- | --- | --- |
-| **KiloDiary.apk · clean 空白版**（推荐日常使用） | [`dist/KiloDiary.apk`](dist/KiloDiary.apk)（83,332 字节） | **0 条记录**，先设置自己的身高与目标 | `D6A3E2E0313A14FA959CEF42CDFB46ADA67448FDA65880998748339C7554777B` |
-| **KiloDiary-demo.apk · Demo 演示版** | [`dist/KiloDiary-demo.apk`](dist/KiloDiary-demo.apk)（83,332 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `BD63C6593C9462F0ED53A554ADA46DBC090508045BB80AB1F7D901EF3E657F04` |
+| **KiloDiary.apk · clean 空白版**（推荐日常使用） | `dist/KiloDiary.apk`（83,332 字节） | **0 条记录**，先设置自己的身高与目标 | `D6A3E2E0313A14FA959CEF42CDFB46ADA67448FDA65880998748339C7554777B` |
+| **KiloDiary-demo.apk · Demo 演示版** | `dist/KiloDiary-demo.apk`（83,332 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `BD63C6593C9462F0ED53A554ADA46DBC090508045BB80AB1F7D901EF3E657F04` |
+
+先按下方「从源码构建」生成本地 APK。
 
 ```powershell
 # 已连接 Android 手机（开启 USB 调试）或模拟器时
@@ -83,7 +87,7 @@ adb shell am start -n com.kilodiary.app/.MainActivity
 | minSdk / targetSdk / compileSdk | 26 / 34 / 36 |
 | 签名 | Android 标准 debug keystore（v2 + v3 校验通过） |
 | 权限 | 不申请任何 Android 权限（清单中无 `uses-permission`，无 `INTERNET`） |
-| APK SHA-256 | 见上表（两个构建各有独立哈希） |
+| APK SHA-256 | 见上表（本机构建产物，两个构建各有独立哈希） |
 
 > 两个构建都使用 Android 调试签名，适合个人 sideload 体验，不要直接用于应用商店发布。
 
@@ -106,7 +110,7 @@ KiloDiary/
 │  ├─ e2e.mjs · clean-e2e.mjs · i18n-e2e.mjs     # 浏览器端到端验收（Demo / clean / 双语）
 │  └─ android-e2e.mjs · android-clean-e2e.mjs    # Android WebView / 原生集成验收（Demo / clean）
 ├─ docs/screenshots/                             # 浏览器与 Android 模拟器截图
-└─ dist/
+└─ dist/                                        # 本地构建输出，不入库（.gitignore 忽略）
    ├─ KiloDiary-demo.apk                         # Demo 演示版（37 条示例记录）
    └─ KiloDiary.apk                              # clean 空白版（0 条预填记录，推荐）
 ```
@@ -129,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Variant clean
 ```
 
-脚本会自动寻找 `ANDROID_HOME` / `ANDROID_SDK_ROOT` / 默认 SDK 目录，以及 `JAVA_HOME` / Android Studio JBR。流程是 `aapt2 compile → aapt2 link → javac → d8 → zipalign → apksigner`。资源通过 `jar` 追加，以保证 ZIP 内使用 `/` 分隔的 Android AssetManager 兼容路径。默认输出 `dist/KiloDiary-demo.apk`；`-Variant clean` 会在临时 staging 中只把 `assets/www/js/build.js` 换成 clean 标记，输出 `dist/KiloDiary.apk`，不会改动源码树里的 demo 默认值。两个构建分别运行同一套签名与校验步骤。
+构建输出写入 `dist/`（已被 `.gitignore` 忽略，不要提交）。脚本会自动寻找 `ANDROID_HOME` / `ANDROID_SDK_ROOT` / 默认 SDK 目录，以及 `JAVA_HOME` / Android Studio JBR。流程是 `aapt2 compile → aapt2 link → javac → d8 → zipalign → apksigner`。资源通过 `jar` 追加，以保证 ZIP 内使用 `/` 分隔的 Android AssetManager 兼容路径。默认输出 `dist/KiloDiary-demo.apk`；`-Variant clean` 会在临时 staging 中只把 `assets/www/js/build.js` 换成 clean 标记，输出 `dist/KiloDiary.apk`，不会改动源码树里的 demo 默认值。两个构建分别运行同一套签名与校验步骤。
 
 签名默认复用 `%USERPROFILE%\.android\debug.keystore`（不存在时会自动生成）。更换机器重新构建后若要覆盖安装，请先卸载旧版本。
 
