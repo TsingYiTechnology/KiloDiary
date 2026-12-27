@@ -3,6 +3,8 @@
 一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有四套可随时切换的配色主题，并支持 **中文 / English 双语界面**。运行本地构建后会在 `dist/` 生成 `KiloDiary.apk`（clean 空白版，首次启动没有任何预填体重记录）和内置 37 条示例记录的 `KiloDiary-demo.apk`。**`dist/` 是构建产物目录，不提交到 GitHub**。
 
 > 源代码仓库：[github.com/TsingYiTechnology/KiloDiary](https://github.com/TsingYiTechnology/KiloDiary)，应用内「我的」页尾也标注了地址。
+>
+> 更新日志：[CHANGELOG.md](CHANGELOG.md) · 正式版：[v1.0.0 Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.0.0)
 
 <img src="docs/screenshots/android-today.png" alt="KiloDiary 在 Android 模拟器中的首页" width="360">
 
