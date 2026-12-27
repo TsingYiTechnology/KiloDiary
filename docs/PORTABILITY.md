@@ -1,6 +1,8 @@
 # KiloDiary 跨平台移植性评估
 
-> 结论先行：**本轮只评估，不做移植**。KiloDiary 的主要界面、数据模型和业务逻辑都在无框架的 HTML / CSS / JavaScript 中，复用成本低；Android 专属的部分集中在一层很薄的 WebView 原生壳。若未来要跨平台，优先顺序建议是：**PWA → Capacitor（iOS / Android）→ Tauri（桌面）**；不建议用 Flutter / React Native 重写现有界面。
+> **路线更新（2026-12-27）**：所有者已指定筹备向 Flutter 迁移，当前方案见 [FLUTTER_MIGRATION.md](FLUTTER_MIGRATION.md)，对等清单见 [FLUTTER_PARITY.md](FLUTTER_PARITY.md)。本文件保留为决定前的技术评估，下面“不建议 Flutter”的结论不再代表当前路线。
+
+> 当时的结论先行：**本轮只评估，不做移植**。KiloDiary 的主要界面、数据模型和业务逻辑都在无框架的 HTML / CSS / JavaScript 中，复用成本低；Android 专属的部分集中在一层很薄的 WebView 原生壳。若未来要跨平台，优先顺序建议是：**PWA → Capacitor（iOS / Android）→ Tauri（桌面）**；不建议用 Flutter / React Native 重写现有界面。
 
 评估基线：`1.0.1`，四页界面、中文 / English、可选称重时间、自定义日期选择器、紧凑本地存储与文字动效（2026-12-27）。
 

@@ -17,7 +17,7 @@
 - **趋势**：7 天 / 30 天 / 90 天 / 全部四种范围；折线图支持鼠标悬停、触摸滑动以及键盘 ← → 逐条查看；自动生成 30 天节奏洞察、时段统计、BMI 标尺，以及最近体脂率与较首次记录的变化。
 - **记录日历**：按月回看，有记录的日期直接显示体重，记录列表带上精确称重时间（未记录时间的显示「时间未记」）；点空白日期即可补记，点上月 / 下月切换；附带本月记录数、变化和平均值。
 - **我的**：在「配色主题」里选择奶油青柠、海盐蓝、蜜桃乌龙或雾紫，立即生效并自动记为默认配色；在「语言 / Language」卡片切换 **中文 / English**，界面、日期、星期、月份、主题名与提示会即时切换并自动保存；调整目标体重和身高，实时预览目标 BMI；导出 / 导入 JSON 备份（兼容旧版 schema 1）；清空全部记录；页尾还标注 [GitHub 源代码仓库](https://github.com/TsingYiTechnology/KiloDiary) 地址，点击交给系统浏览器打开。页面顶栏只保留品牌，不再有右上角设置按钮。
-- **细节**：本地持久化（含配色与语言）、**紧凑本地存储**、4 页逐层文字入场动效、空状态引导、底部面板焦点管理、Escape / 返回键分层关闭、`prefers-reduced-motion` 支持、360px 小屏适配；Android 状态栏与导航栏颜色会随主题同步。跨平台移植性评估见 [docs/PORTABILITY.md](docs/PORTABILITY.md)（仅评估，尚未移植）。
+- **细节**：本地持久化（含配色与语言）、**紧凑本地存储**、4 页逐层文字入场动效、空状态引导、底部面板焦点管理、Escape / 返回键分层关闭、`prefers-reduced-motion` 支持、360px 小屏适配；Android 状态栏与导航栏颜色会随主题同步。跨平台移植性评估见 [docs/PORTABILITY.md](docs/PORTABILITY.md)；Flutter 迁移筹备见 [docs/FLUTTER_MIGRATION.md](docs/FLUTTER_MIGRATION.md)（筹备中）。
 
 ## 截图
 
@@ -135,9 +135,11 @@ KiloDiary/
 
 选择 WebView 而不是 Compose 的原因：在没有 Maven 网络的机器上也能用 Android SDK 自带工具完成构建，APK 只有约 89 KB，并且同一套界面可直接在桌面浏览器中回归与截图。
 
-## 跨平台移植性评估（仅评估，未移植）
+## 跨平台移植性评估与 Flutter 迁移筹备
 
-完整报告见 **[docs/PORTABILITY.md](docs/PORTABILITY.md)**。界面、数据模型、双语、可选时间、日期选择器与文字动效都在无框架的 Web 层，约 85–95% 可复用；Android 壳只负责 WebView、文件导出/导入、系统栏与返回键。建议路线：**PWA → Capacitor（iOS）→ 可选 Tauri（桌面）**；不建议用 Flutter / React Native 重写。报告包含方案对比、粗略工作量、存储 / 原生时间控件 / 浏览器返回键等风险和未来验收门槛。
+完整评估见 **[docs/PORTABILITY.md](docs/PORTABILITY.md)**：它保留了决定前的方案比较（当时建议 PWA → Capacitor → 可选 Tauri），并记录了存储、时间控件、返回键等风险。
+
+**2026-12-27 所有者已指定向 Flutter 迁移。** 迁移方案见 **[docs/FLUTTER_MIGRATION.md](docs/FLUTTER_MIGRATION.md)**，功能对等清单见 **[docs/FLUTTER_PARITY.md](docs/FLUTTER_PARITY.md)**。独立的 Flutter 工程位于 `flutter/`（分支 `flutter-migration`）：目前只有数据契约层的 Dart 移植、golden 测试和占位页面，**不是可发布应用，也没有完成四页界面**。现有 Android 应用仍以当前 WebView 版为准。
 
 ## 从源码构建
 
