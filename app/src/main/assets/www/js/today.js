@@ -10,60 +10,60 @@
       return '' +
         '<article class="hero-card hero-empty">' +
           '<div class="hero-top">' +
-            '<span class="hero-status"><span class="dot"></span>从今天开始</span>' +
-            '<span class="hero-goal">' + (setupPending ? '尚未设置目标' : '目标 ' + goalText + ' kg') + '</span>' +
+            K.t('<span class="hero-status"><span class="dot"></span>从今天开始</span>') +
+            '<span class="hero-goal">' + (setupPending ? K.t('尚未设置目标') : K.t('目标 ') + goalText + ' kg') + '</span>' +
           '</div>' +
-          '<h2 class="hero-empty-title">第一笔记录，<br>是看见变化的开始。</h2>' +
-          '<p class="hero-empty-copy">不用完美，记下此刻就好。</p>' +
-          '<button class="hero-cta" type="button" data-action="log-today"><span>' + (setupPending ? '设置身高与目标' : '记录第一笔体重') + '</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
+          K.t('<h2 class="hero-empty-title">第一笔记录，<br>是看见变化的开始。</h2>') +
+          K.t('<p class="hero-empty-copy">不用完美，记下此刻就好。</p>') +
+          '<button class="hero-cta" type="button" data-action="log-today"><span>' + (setupPending ? K.t('设置身高与目标') : K.t('记录第一笔体重')) + '</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
         '</article>';
     }
 
     var latest = sum.latest;
     var todayRec = sum.todayRecord;
-    var status = todayRec ? '今天已记录 · ' + K.recordTime(todayRec) : '今天还未记录';
-    var cta = todayRec ? '更新今日记录' : '记录今日体重';
+    var status = todayRec ? K.t('今天已记录 · ') + K.recordTime(todayRec) : K.t('今天还未记录');
+    var cta = todayRec ? K.t('更新今日记录') : K.t('记录今日体重');
 
     var deltaBlock;
     if (sum.previous && sum.latestChange != null) {
       var d = sum.latestChange;
       var cls = d < 0 ? 'is-down' : d > 0 ? 'is-up' : 'is-flat';
       var arrow = d < 0 ? K.icon('arrowDown', 14) : d > 0 ? K.icon('arrowUp', 14) : '';
-      var deltaValue = d === 0 ? '持平' : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1) + ' kg';
-      deltaBlock = '<div class="hero-delta ' + cls + '"><span>较上次</span><strong>' + arrow + deltaValue + '</strong></div>';
+      var deltaValue = d === 0 ? K.t('持平') : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1) + ' kg';
+      deltaBlock = '<div class="hero-delta ' + cls + K.t('"><span>较上次</span><strong>') + arrow + deltaValue + '</strong></div>';
     } else {
-      deltaBlock = '<div class="hero-delta is-flat"><span>新的开始</span><strong>第一笔</strong></div>';
+      deltaBlock = K.t('<div class="hero-delta is-flat"><span>新的开始</span><strong>第一笔</strong></div>');
     }
 
     var leftLabel, rightLabel;
     if (sum.goalReached) {
-      leftLabel = '已达到目标体重';
-      rightLabel = '太棒了';
+      leftLabel = K.t('已达到目标体重');
+      rightLabel = K.t('太棒了');
     } else if (sum.toward >= 0) {
-      leftLabel = '已向目标前进 ' + Math.abs(sum.toward).toFixed(1) + ' kg';
-      rightLabel = '还差 ' + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
+      leftLabel = K.t('已向目标前进 ') + Math.abs(sum.toward).toFixed(1) + ' kg';
+      rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
     } else {
-      leftLabel = '与目标暂时拉开 ' + Math.abs(sum.toward).toFixed(1) + ' kg';
-      rightLabel = '还差 ' + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
+      leftLabel = K.t('与目标暂时拉开 ') + Math.abs(sum.toward).toFixed(1) + ' kg';
+      rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(1) + ' kg';
     }
 
     return '' +
-      '<article class="hero-card" aria-label="当前体重 ' + K.formatWeight(latest.weight) + ' 公斤' + (setupPending ? '' : '，目标 ' + goalText + ' 公斤') + '">' +
+      K.t('<article class="hero-card" aria-label="当前体重 ') + K.formatWeight(latest.weight) + K.t(' 公斤') + (setupPending ? '' : K.t('，目标 ') + goalText + K.t(' 公斤')) + '">' +
         '<div class="hero-top">' +
           '<span class="hero-status"><span class="dot"></span>' + status + '</span>' +
-          '<span class="hero-goal">' + (setupPending ? '尚未设置目标' : '目标 ' + goalText + ' kg') + '</span>' +
+          '<span class="hero-goal">' + (setupPending ? K.t('尚未设置目标') : K.t('目标 ') + goalText + ' kg') + '</span>' +
         '</div>' +
         '<div class="hero-weight-row">' +
           '<div>' +
-            '<div class="hero-label">当前体重</div>' +
+            K.t('<div class="hero-label">当前体重</div>') +
             '<div class="hero-weight"><span class="hero-number">' + K.formatWeight(latest.weight) + '</span><span class="hero-unit">kg</span></div>' +
           '</div>' +
           deltaBlock +
         '</div>' +
         '<div class="hero-progress">' +
           '<div class="hero-progress-labels"><span>' + leftLabel + '</span><span>' + rightLabel + '</span></div>' +
-          '<div class="progress-track" role="progressbar" aria-label="目标进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + sum.progressPct + '"><span style="width:' + sum.progressPct + '%"></span></div>' +
-          '<div class="hero-progress-foot"><span>起点 ' + K.formatWeight(sum.first.weight) + ' kg</span><span>' + sum.progressPct + '%</span></div>' +
+          K.t('<div class="progress-track" role="progressbar" aria-label="目标进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="') + sum.progressPct + '"><span style="width:' + sum.progressPct + '%"></span></div>' +
+          K.t('<div class="hero-progress-foot"><span>起点 ') + K.formatWeight(sum.first.weight) + ' kg</span><span>' + sum.progressPct + '%</span></div>' +
         '</div>' +
         '<button class="hero-cta" type="button" data-action="log-today"><span>' + cta + '</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
       '</article>';
@@ -78,35 +78,35 @@
     var fat = K.latestBodyFatRecord();
     var fatInfo = K.bodyFatSummary();
     var weightChange = previous ? K.round1(latest.weight - previous.weight) : null;
-    var weightNote = weightChange == null ? '第一笔记录' : weightChange === 0 ? '与上次持平' : '较上次 ' + K.signed(weightChange, 1) + ' kg';
+    var weightNote = weightChange == null ? K.t('第一笔记录') : weightChange === 0 ? K.t('与上次持平') : K.t('较上次 ') + K.signed(weightChange, 1) + ' kg';
     var bmiChip = bmi ? '<span class="bmi-chip is-' + bmi.tone + '">' + bmi.category + '</span>' : '';
     var fatValue = fat ? K.formatWeight(fat.bodyFat) + '<small>%</small>' : '<span class="body-missing">—</span>';
-    var fatSub = fatInfo.enough ? '共 ' + fatInfo.count + ' 次记录' : fat ? '首次记录' : '编辑记录时可补填';
+    var fatSub = fatInfo.enough ? K.t('共 ') + fatInfo.count + K.t(' 次记录') : fat ? K.t('首次记录') : K.t('编辑记录时可补填');
     return '' +
       '<section class="section" aria-labelledby="bodyTitle">' +
         '<div class="section-heading">' +
-          '<div><p class="eyebrow">BODY SNAPSHOT</p><h2 id="bodyTitle">身体数据</h2></div>' +
-          '<button class="text-link" type="button" data-tab="profile">管理资料 ' + K.icon('arrowUpRight', 14) + '</button>' +
+          K.t('<div><p class="eyebrow">BODY SNAPSHOT</p><h2 id="bodyTitle">身体数据</h2></div>') +
+          K.t('<button class="text-link" type="button" data-tab="profile">管理资料 ') + K.icon('arrowUpRight', 14) + '</button>' +
         '</div>' +
-        '<div class="body-card card" id="bodyCard" aria-label="身体数据">' +
+        K.t('<div class="body-card card" id="bodyCard" aria-label="身体数据">') +
           '<div class="body-grid">' +
             '<div class="body-cell">' +
-              '<div class="body-cell-head"><span class="body-label">身高</span><span class="body-hint">个人资料</span></div>' +
+              K.t('<div class="body-cell-head"><span class="body-label">身高</span><span class="body-hint">个人资料</span></div>') +
               '<strong>' + profile.height + '<small>cm</small></strong>' +
-              '<span class="body-sub">在「我的」里调整</span>' +
+              K.t('<span class="body-sub">在「我的」里调整</span>') +
             '</div>' +
             '<div class="body-cell">' +
-              '<div class="body-cell-head"><span class="body-label">体重</span></div>' +
+              K.t('<div class="body-cell-head"><span class="body-label">体重</span></div>') +
               '<strong>' + K.formatWeight(latest.weight) + '<small>kg</small></strong>' +
               '<span class="body-sub">' + weightNote + '</span>' +
             '</div>' +
             '<div class="body-cell">' +
               '<div class="body-cell-head"><span class="body-label">BMI</span>' + bmiChip + '</div>' +
               '<strong>' + bmi.value.toFixed(1) + '</strong>' +
-              '<span class="body-sub">按身高 ' + profile.height + ' cm 计算</span>' +
+              K.t('<span class="body-sub">按身高 ') + profile.height + K.t(' cm 计算</span>') +
             '</div>' +
             '<div class="body-cell">' +
-              '<div class="body-cell-head"><span class="body-label">体脂率</span>' + (fat ? '<span class="body-hint">' + K.formatMD(fat.date) + '</span>' : '') + '</div>' +
+              K.t('<div class="body-cell-head"><span class="body-label">体脂率</span>') + (fat ? '<span class="body-hint">' + K.formatMD(fat.date) + '</span>' : '') + '</div>' +
               '<strong' + (fat ? '' : ' class="is-missing"') + '>' + fatValue + '</strong>' +
               '<span class="body-sub">' + fatSub + '</span>' +
             '</div>' +
@@ -123,15 +123,15 @@
     return '' +
       '<section class="section" aria-labelledby="previewTitle">' +
         '<div class="section-heading">' +
-          '<div><p class="eyebrow">LAST 30 DAYS</p><h2 id="previewTitle">最近的走势</h2></div>' +
+          K.t('<div><p class="eyebrow">LAST 30 DAYS</p><h2 id="previewTitle">最近的走势</h2></div>') +
         '</div>' +
-        '<button class="chart-preview" type="button" data-tab="trend" aria-label="查看趋势详情，近 30 天变化 ' + value + ' 公斤">' +
+        K.t('<button class="chart-preview" type="button" data-tab="trend" aria-label="查看趋势详情，近 30 天变化 ') + value + K.t(' 公斤">') +
           '<span class="preview-head">' +
-            '<span><strong>慢慢来，比较快。</strong><small>按实际记录连接</small></span>' +
-            '<span class="preview-more">完整趋势 ' + K.icon('chevronRight', 14) + '</span>' +
+            K.t('<span><strong>慢慢来，比较快。</strong><small>按实际记录连接</small></span>') +
+            K.t('<span class="preview-more">完整趋势 ') + K.icon('chevronRight', 14) + '</span>' +
           '</span>' +
           K.miniChartSvg(pts) +
-          '<span class="preview-foot"><span><i class="legend-dot"></i>30 天变化</span><strong>' + value + ' <small>kg</small></strong></span>' +
+          K.t('<span class="preview-foot"><span><i class="legend-dot"></i>30 天变化</span><strong>') + value + ' <small>kg</small></strong></span>' +
         '</button>' +
       '</section>';
   }
@@ -141,8 +141,8 @@
     var html = '' +
       '<section class="section" aria-labelledby="recentTitle">' +
         '<div class="section-heading">' +
-          '<div><p class="eyebrow">RECENT LOGS</p><h2 id="recentTitle">最近记录</h2></div>' +
-          '<button class="text-link" type="button" data-tab="history">全部记录 ' + K.icon('chevronRight', 14) + '</button>' +
+          K.t('<div><p class="eyebrow">RECENT LOGS</p><h2 id="recentTitle">最近记录</h2></div>') +
+          K.t('<button class="text-link" type="button" data-tab="history">全部记录 ') + K.icon('chevronRight', 14) + '</button>' +
         '</div>' +
         '<div class="record-list">';
     var start = Math.max(0, records.length - 3);
@@ -158,11 +158,11 @@
       '<section class="section" aria-labelledby="guideTitle">' +
         '<div class="empty-guide card">' +
           '<p class="eyebrow">HOW IT WORKS</p>' +
-          '<h2 id="guideTitle">从一笔记录开始</h2>' +
+          K.t('<h2 id="guideTitle">从一笔记录开始</h2>') +
           '<ul class="guide-list">' +
-            '<li><span class="guide-num">01</span><div><strong>记下体重</strong><p>每天同一时间称重，数据会更有参考性。</p></div></li>' +
-            '<li><span class="guide-num">02</span><div><strong>看见趋势</strong><p>曲线会记住每一次微小的变化。</p></div></li>' +
-            '<li><span class="guide-num">03</span><div><strong>靠近目标</strong><p>设定一个目标，按自己的节奏慢慢靠近。</p></div></li>' +
+            K.t('<li><span class="guide-num">01</span><div><strong>记下体重</strong><p>每天同一时间称重，数据会更有参考性。</p></div></li>') +
+            K.t('<li><span class="guide-num">02</span><div><strong>看见趋势</strong><p>曲线会记住每一次微小的变化。</p></div></li>') +
+            K.t('<li><span class="guide-num">03</span><div><strong>靠近目标</strong><p>设定一个目标，按自己的节奏慢慢靠近。</p></div></li>') +
           '</ul>' +
         '</div>' +
       '</section>';
@@ -173,13 +173,13 @@
     var top = K.topbarHtml();
     var intro = '' +
       '<section class="intro today-intro" aria-labelledby="todayTitle">' +
-        '<p class="overline">' + (now.getMonth() + 1) + '月' + now.getDate() + '日 · ' + K.WEEKDAY_FULL[now.getDay()] + '</p>' +
-        '<h1 id="todayTitle">今天，也好好<br><span class="h1-soft">照顾自己。</span></h1>' +
+        '<p class="overline">' + K.formatCn(K.toYmd(now), true) + '</p>' +
+        K.t('<h1 id="todayTitle">今天，也好好<br><span class="h1-soft">照顾自己。</span></h1>') +
       '</section>';
     var sum = K.summary();
     var body = heroHtml(sum);
     if (!K.state.records.length) body += guideHtml();
     else body += bodySnapshotHtml() + previewHtml() + recentHtml();
-    K.$('#screen-today').innerHTML = top + intro + body + K.footerHtml('每天一点点，就很好');
+    K.$('#screen-today').innerHTML = top + intro + body + K.footerHtml(K.t('每天一点点，就很好'));
   };
 })();

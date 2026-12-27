@@ -96,7 +96,7 @@ if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed.' }
 $skeleton = Join-Path $build 'app-skeleton.apk'
 $aapt2LinkArgs = @('link', '-o', $skeleton, '-I', $androidJar, '--manifest', $manifest,
     '-R', $resZip, '--java', $gen, '--min-sdk-version', '26', '--target-sdk-version', '34',
-    '--version-code', '2', '--version-name', '1.1.0', '--auto-add-overlay')
+    '--version-code', '1', '--version-name', '1.0.0', '--auto-add-overlay')
 & $aapt2 @aapt2LinkArgs
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed.' }
 

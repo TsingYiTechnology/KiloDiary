@@ -4,7 +4,7 @@
 
   function showTimePeriod(time) {
     var label = K.$('#timePeriodLabel');
-    if (label) label.textContent = K.SLOT_LABELS[K.slotForTime(time)];
+    if (label) label.textContent = K.slotLabel(K.slotForTime(time));
   }
 
   function showRecordError(message) {
@@ -39,9 +39,9 @@
     var editingId = hiddenId.value || null;
     var adding = !editingId;
 
-    if (title) title.textContent = adding ? (date === today ? '记录体重' : (date ? '补记 ' + K.formatCn(date, false) : '记录体重')) : '编辑记录';
+    if (title) title.textContent = adding ? (date === today ? K.t('记录体重') : (date ? K.t('补记 ') + K.formatCn(date, false) : K.t('记录体重'))) : K.t('编辑记录');
     if (eyebrow) eyebrow.textContent = adding ? (date === today ? 'DAILY LOG' : 'BACKFILL') : 'EDIT LOG';
-    if (saveBtn) saveBtn.textContent = adding ? (date === today ? '保存记录' : '保存补记') : '保存修改';
+    if (saveBtn) saveBtn.textContent = adding ? (date === today ? K.t('保存记录') : K.t('保存补记')) : K.t('保存修改');
 
     K.$$('[data-action="quick-date"]', K.$('#recordForm')).forEach(function (btn) {
       var offset = Number(btn.getAttribute('data-quick'));
@@ -55,11 +55,11 @@
       if (other && adding) {
         dateHint.hidden = false;
         dateHint.className = 'field-hint is-warning';
-        dateHint.textContent = '当天已有一条记录，保存后会更新为这次填写的数据。';
+        dateHint.textContent = K.t('当天已有一条记录，保存后会更新为这次填写的数据。');
       } else if (other && !adding) {
         dateHint.hidden = false;
         dateHint.className = 'field-hint is-warning';
-        dateHint.textContent = '这一天已有一条记录。要更改日期，请先处理当天已有的记录。';
+        dateHint.textContent = K.t('这一天已有一条记录。要更改日期，请先处理当天已有的记录。');
       } else {
         dateHint.hidden = true;
         dateHint.textContent = '';
@@ -104,7 +104,7 @@
     });
 
     var note = K.$('#noteInput');
-    note.value = record ? record.note : '';
+    note.value = record ? K.t(record.note) : '';
     updateNoteCount();
     clearRecordError();
     var del = K.$('#deleteRecordBtn');
@@ -182,10 +182,10 @@
     var rec = id ? K.findById(id) : null;
     if (!rec) return;
     K.openConfirm({
-      title: '删除这条记录？',
-      message: K.formatCn(rec.date, false) + ' · ' + K.formatWeight(rec.weight) + ' kg。删除后可以在提示条中撤销。',
-      confirmText: '删除',
-      cancelText: '再想想',
+      title: K.t('删除这条记录？'),
+      message: K.formatCn(rec.date, false) + ' · ' + K.formatWeight(rec.weight) + K.t(' kg。删除后可以在提示条中撤销。'),
+      confirmText: K.t('删除'),
+      cancelText: K.t('再想想'),
       tone: 'danger',
       icon: 'trash',
       onConfirm: function () { deleteRecordWithUndo(rec.id); }
@@ -202,8 +202,8 @@
     K.persist();
     K.closeRecordSheet(false);
     K.renderAll();
-    K.toast('已删除 ' + K.formatCn(snapshot.date, false) + ' 的记录', {
-      actionLabel: '撤销',
+    K.toast(K.t('已删除 ') + K.formatCn(snapshot.date, false) + K.t(' 的记录'), {
+      actionLabel: K.t('撤销'),
       duration: 6000,
       onAction: function () {
         var conflict = K.findByDate(snapshot.date);
@@ -213,7 +213,7 @@
         K.state.sample = false;
         K.persist();
         K.renderAll();
-        K.toast('已撤销删除');
+        K.toast(K.t('已撤销删除'));
       }
     });
   }
@@ -227,12 +227,12 @@
     var rawWeight = String(weightInput.value).replace(',', '.').trim();
     var weight = Number(rawWeight);
     if (rawWeight === '' || !isFinite(weight)) {
-      showRecordError('请输入体重，支持 30–300 kg，最多一位小数。');
+      showRecordError(K.t('请输入体重，支持 30–300 kg，最多一位小数。'));
       weightInput.focus();
       return;
     }
     if (weight < 30 || weight > 300) {
-      showRecordError('体重需要在 30–300 kg 之间，请检查后再保存。');
+      showRecordError(K.t('体重需要在 30–300 kg 之间，请检查后再保存。'));
       weightInput.focus();
       return;
     }
@@ -244,7 +244,7 @@
     if (rawBodyFat !== '') {
       bodyFat = Number(rawBodyFat);
       if (!isFinite(bodyFat) || bodyFat < 3 || bodyFat > 75) {
-        showRecordError('体脂率需要在 3–75% 之间，或留空不填。');
+        showRecordError(K.t('体脂率需要在 3–75% 之间，或留空不填。'));
         if (bodyFatInput) bodyFatInput.focus();
         return;
       }
@@ -255,19 +255,19 @@
     var date = dateInput.value;
     var today = K.todayKey();
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(K.parseYmd(date).getTime()) || K.toYmd(K.parseYmd(date)) !== date) {
-      showRecordError('请选择一个有效的日期。');
+      showRecordError(K.t('请选择一个有效的日期。'));
       dateInput.focus();
       return;
     }
     if (date > today) {
-      showRecordError('还不能记录未来的日期，请选择今天或更早的一天。');
+      showRecordError(K.t('还不能记录未来的日期，请选择今天或更早的一天。'));
       dateInput.focus();
       return;
     }
 
     var other = K.findByDateExcluding(date, editingId);
     if (editingId && other) {
-      showRecordError('该日期已有记录。请先处理原有记录，再更改日期。');
+      showRecordError(K.t('该日期已有记录。请先处理原有记录，再更改日期。'));
       dateInput.focus();
       return;
     }
@@ -275,7 +275,7 @@
     var timeInput = K.$('#timeInput');
     var time = timeInput ? timeInput.value : '';
     if (!K.isValidTime(time)) {
-      showRecordError('请选择称重时间，格式为小时 : 分钟。');
+      showRecordError(K.t('请选择称重时间，格式为小时 : 分钟。'));
       if (timeInput) timeInput.focus();
       return;
     }
@@ -286,15 +286,15 @@
 
     if (editingId) {
       var rec = K.findById(editingId);
-      if (!rec) { showRecordError('没有找到这条记录，请关闭后重试。'); return; }
+      if (!rec) { showRecordError(K.t('没有找到这条记录，请关闭后重试。')); return; }
       rec.date = date; rec.weight = weight; rec.bodyFat = bodyFat; rec.time = time; rec.slot = slot; rec.tags = tags; rec.note = note;
-      message = '记录已更新';
+      message = K.t('记录已更新');
     } else if (other) {
       other.weight = weight; other.bodyFat = bodyFat; other.time = time; other.slot = slot; other.tags = tags; other.note = note;
-      message = '已更新当天的记录';
+      message = K.t('已更新当天的记录');
     } else {
       K.state.records.push({ id: K.makeId(), date: date, weight: weight, bodyFat: bodyFat, time: time, slot: slot, tags: tags, note: note });
-      message = date === today ? '已记下 ' + K.formatWeight(weight) + ' kg · 今天' : '已补记 ' + K.formatCn(date, false) + ' 的记录';
+      message = date === today ? K.t('已记下 ') + K.formatWeight(weight) + K.t(' kg · 今天') : K.t('已补记 ') + K.formatCn(date, false) + K.t(' 的记录');
     }
 
     K.state.sample = false;

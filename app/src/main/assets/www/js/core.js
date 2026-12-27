@@ -4,11 +4,22 @@
   var K = window.Kilo = {};
   K.BUILD = window.KILO_BUILD || { variant: 'demo', clean: false };
   K.IS_CLEAN = Boolean(K.BUILD.clean);
+  K.LANG = 'zh';
+  K.t = function (text, vars) {
+    if (K.LANG !== 'en') return text;
+    var dict = (window.KILO_I18N && window.KILO_I18N.en) || {};
+    var out = Object.prototype.hasOwnProperty.call(dict, text) ? dict[text] : text;
+    if (vars) out = out.replace(/\{(\w+)\}/g, function (match, key) { return vars[key] != null ? vars[key] : match; });
+    return out;
+  };
   K.STORE_KEY = 'kilodiary.state.v1';
   K.SLOT_LABELS = { morning: '晨起', afternoon: '日间', evening: '睡前' };
   K.TAGS = ['空腹', '运动后', '大餐后', '正常饮食', '状态不错'];
   K.WEEKDAY_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   K.WEEKDAY_SHORT = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  K.MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  K.WEEKDAY_FULL_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  K.WEEKDAY_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   K.RANGES = [
     { id: '7d', short: '7天', label: '近 7 天', days: 7 },
     { id: '30d', short: '30天', label: '近 30 天', days: 30 },
@@ -36,6 +47,63 @@
       try { window.KiloNative.setSystemBars(theme.bg, true); } catch (error) {}
     }
     return theme;
+  };
+
+  var staticTextOriginals = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function hasEnglishPhrase(value) {
+    var dict = window.KILO_I18N && window.KILO_I18N.en;
+    return !!dict && Object.prototype.hasOwnProperty.call(dict, value);
+  }
+  K.translateStaticDom = function () {
+    if (!staticTextOriginals) return;
+    var roots = document.querySelectorAll('.tabbar, #recordSheet, #profileSheet, #confirmOverlay, noscript');
+    Array.prototype.forEach.call(roots, function (root) {
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+      var node;
+      while ((node = walker.nextNode())) {
+        var raw = node.nodeValue;
+        var trimmed = raw.trim();
+        if (!trimmed) continue;
+        var original = staticTextOriginals.get(node);
+        if (original === undefined) {
+          if (!hasEnglishPhrase(trimmed)) continue;
+          original = trimmed;
+          staticTextOriginals.set(node, original);
+        }
+        var lead = raw.match(/^\s*/)[0];
+        var trail = raw.match(/\s*$/)[0];
+        node.nodeValue = lead + (K.LANG === 'en' ? K.t(original) : original) + trail;
+      }
+      var attrs = ['aria-label', 'placeholder', 'title'];
+      var elements = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
+      elements.forEach(function (el) {
+        if (!el.getAttribute) return;
+        attrs.forEach(function (attr) {
+          if (!el.hasAttribute(attr)) return;
+          var rawAttr = el.getAttribute(attr);
+          var trimmedAttr = rawAttr.trim();
+          if (!trimmedAttr) return;
+          var store = staticTextOriginals.get(el);
+          if (!store || store.nodeType) { store = {}; staticTextOriginals.set(el, store); }
+          var key = store[attr];
+          if (key === undefined) {
+            if (!hasEnglishPhrase(trimmedAttr)) return;
+            key = trimmedAttr;
+            store[attr] = key;
+          }
+          el.setAttribute(attr, K.LANG === 'en' ? K.t(key) : key);
+        });
+      });
+    });
+  };
+  K.applyLanguage = function (language) {
+    K.LANG = language === 'en' ? 'en' : 'zh';
+    if (K.state) K.state.language = K.LANG;
+    document.documentElement.setAttribute('lang', K.LANG === 'en' ? 'en' : 'zh-CN');
+    document.title = K.t('KiloDiary · 体重手账');
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', K.t('KiloDiary — 一款把体重记录、趋势与目标装进手账里的安卓 Demo。'));
+    if (typeof K.translateStaticDom === 'function') K.translateStaticDom();
   };
 
   /* Historical sample weighing points: [days ago, kg, slot, tags, note]. */
@@ -133,8 +201,18 @@
   K.dayNum = function (s) { var a = s.split('-').map(Number); return Math.floor(Date.UTC(a[0], a[1] - 1, a[2]) / 86400000); };
   K.fromDayNum = function (n) { var d = new Date(n * 86400000); return d.getUTCFullYear() + '-' + K.pad2(d.getUTCMonth() + 1) + '-' + K.pad2(d.getUTCDate()); };
   K.formatMD = function (s) { var d = K.parseYmd(s); return (d.getMonth() + 1) + '.' + d.getDate(); };
-  K.formatCn = function (s, withWeekday) { var d = K.parseYmd(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日' + (withWeekday ? ' · ' + K.WEEKDAY_FULL[d.getDay()] : ''); };
-  K.weekdayShort = function (s) { return K.WEEKDAY_SHORT[K.parseYmd(s).getDay()]; };
+  K.formatCn = function (s, withWeekday) {
+    var d = K.parseYmd(s);
+    if (K.LANG === 'en') return K.MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + (withWeekday ? ' · ' + K.WEEKDAY_FULL_EN[d.getDay()] : '');
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日' + (withWeekday ? ' · ' + K.WEEKDAY_FULL[d.getDay()] : '');
+  };
+  K.weekdayFull = function (index) { return K.LANG === 'en' ? K.WEEKDAY_FULL_EN[index] : K.WEEKDAY_FULL[index]; };
+  K.formatMonthTitle = function (year, monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] + ' ' + year : year + '年' + (monthIndex + 1) + '月'; };
+  K.monthLogTitle = function (monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] + ' log' : (monthIndex + 1) + '月记录'; };
+  K.weekdayShort = function (s) { var day = K.parseYmd(s).getDay(); return K.LANG === 'en' ? K.WEEKDAY_SHORT_EN[day] : K.WEEKDAY_SHORT[day]; };
+  K.slotLabel = function (slot) { return K.t(K.SLOT_LABELS[slot] || K.SLOT_LABELS.morning); };
+  K.themeName = function (theme) { return K.t(theme.name); };
+  K.themeMood = function (theme) { return K.t(theme.mood); };
   K.ym = function (s) { return s.slice(0, 7); };
   K.formatWeight = function (v) { return Number(v).toFixed(1); };
   K.signed = function (v, digits) {
@@ -225,7 +303,7 @@
     if (!K.THEMES.some(function (t) { return t.id === themeId; })) themeId = 'cream';
     var sample = Boolean(raw.sample);
     var setupDone = !K.IS_CLEAN || raw.setupDone === true || (!sample && records.length > 0);
-    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: { themeId: themeId }, sample: sample, setupDone: setupDone };
+    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: { themeId: themeId }, sample: sample, setupDone: setupDone, language: raw.language === 'en' ? 'en' : 'zh' };
   };
 
   K.seedBodyFat = function (daysAgo, index) {
@@ -253,12 +331,12 @@
   };
 
   K.createCleanState = function () {
-    return { schema: 2, records: [], profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: false, setupDone: false };
+    return { schema: 2, records: [], profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: false, setupDone: false, language: 'zh' };
   };
 
   K.createDefaultState = function () {
     if (K.IS_CLEAN) return K.createCleanState();
-    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true, setupDone: true };
+    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true, setupDone: true, language: 'zh' };
   };
 
   K.loadState = function () {
@@ -285,6 +363,7 @@
   };
 
   K.state = K.loadState();
+  K.LANG = K.state.language === 'en' ? 'en' : 'zh';
 
   K.ui = {
     activeTab: 'today',
@@ -367,12 +446,12 @@
     var value = weight / Math.pow(height / 100, 2);
     if (!isFinite(value)) return null;
     var rounded = Math.round(value * 10) / 10;
-    var category = '正常范围';
+    var category = K.t('正常范围');
     var tone = 'normal';
-    if (rounded < 18.5) { category = '偏轻'; tone = 'low'; }
-    else if (rounded < 24) { category = '正常范围'; tone = 'normal'; }
-    else if (rounded < 28) { category = '超重'; tone = 'high'; }
-    else { category = '肥胖'; tone = 'high'; }
+    if (rounded < 18.5) { category = K.t('偏轻'); tone = 'low'; }
+    else if (rounded < 24) { category = K.t('正常范围'); tone = 'normal'; }
+    else if (rounded < 28) { category = K.t('超重'); tone = 'high'; }
+    else { category = K.t('肥胖'); tone = 'high'; }
     return { value: rounded, category: category, tone: tone, pct: Math.max(0, Math.min(100, (rounded - 16) / 16 * 100)) };
   };
 
@@ -397,7 +476,7 @@
     var start = K.addDays(today, -29);
     var pts = records.filter(function (r) { return r.date >= start && r.date <= today; });
     if (pts.length < 2) {
-      return { enough: false, weekly: 0, title: '多记录几天', body: '再记几笔，就能看清自己的节奏。', level: 'calm' };
+      return { enough: false, weekly: 0, title: K.t('多记录几天'), body: K.t('再记几笔，就能看清自己的节奏。'), level: 'calm' };
     }
     var base = K.dayNum(today);
     var xs = pts.map(function (r) { return K.dayNum(r.date) - base; });
@@ -406,22 +485,22 @@
     var my = ys.reduce(function (a, b) { return a + b; }, 0) / ys.length;
     var num = 0, den = 0;
     for (var i = 0; i < xs.length; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) * (xs[i] - mx); }
-    if (den === 0) return { enough: false, weekly: 0, title: '多记录几天', body: '再记几笔，就能看清自己的节奏。', level: 'calm' };
+    if (den === 0) return { enough: false, weekly: 0, title: K.t('多记录几天'), body: K.t('再记几笔，就能看清自己的节奏。'), level: 'calm' };
     var weekly = K.round1((num / den) * 7);
     var goalDir = records.length && K.state.profile.goal >= records[0].weight ? 1 : -1;
     var aligned = weekly * goalDir > 0;
     var absW = Math.abs(weekly);
     var sum = K.summary();
     if (sum.goalReached) {
-      return { enough: true, weekly: weekly, title: '目标已达成', body: '你已经到达目标体重，接下来就享受保持的节奏吧。', level: 'steady' };
+      return { enough: true, weekly: weekly, title: K.t('目标已达成'), body: K.t('你已经到达目标体重，接下来就享受保持的节奏吧。'), level: 'steady' };
     }
     if (absW < 0.08 || !aligned) {
-      return { enough: true, weekly: weekly, title: absW < 0.08 ? '步调很轻' : '最近有一点波动', body: '体重会受水分、作息影响，继续记录，让趋势更清楚。', level: 'calm' };
+      return { enough: true, weekly: weekly, title: absW < 0.08 ? K.t('步调很轻') : K.t('最近有一点波动'), body: K.t('体重会受水分、作息影响，继续记录，让趋势更清楚。'), level: 'calm' };
     }
     if (weekly * goalDir <= 0.75) {
-      return { enough: true, weekly: weekly, title: '节奏刚刚好', body: '近 30 天平均每周变化 ' + K.signed(weekly, 1) + ' kg，稳稳地朝目标前进。', level: 'steady' };
+      return { enough: true, weekly: weekly, title: K.t('节奏刚刚好'), body: K.t('近 30 天平均每周变化 ') + K.signed(weekly, 1) + K.t(' kg，稳稳地朝目标前进。'), level: 'steady' };
     }
-    return { enough: true, weekly: weekly, title: '慢一点，也没关系', body: '近 30 天平均每周变化 ' + K.signed(weekly, 1) + ' kg，记得好好吃饭，不必着急。', level: 'calm' };
+    return { enough: true, weekly: weekly, title: K.t('慢一点，也没关系'), body: K.t('近 30 天平均每周变化 ') + K.signed(weekly, 1) + K.t(' kg，记得好好吃饭，不必着急。'), level: 'calm' };
   };
 
   K.smoothPath = function (points) {
@@ -544,7 +623,7 @@
     });
     if (model.goalY != null) {
       parts.push('<line x1="' + model.left + '" y1="' + model.goalY.toFixed(2) + '" x2="' + (model.left + model.plotW) + '" y2="' + model.goalY.toFixed(2) + '" class="chart-goal-line" stroke-width="1.2" stroke-dasharray="4 5"/>');
-      parts.push('<text x="' + (model.left + model.plotW) + '" y="' + (model.goalY - 6).toFixed(2) + '" text-anchor="end" font-size="10" class="chart-goal-label">目标 ' + K.formatWeight(model.goal) + '</text>');
+      parts.push('<text x="' + (model.left + model.plotW) + '" y="' + (model.goalY - 6).toFixed(2) + K.t('" text-anchor="end" font-size="10" class="chart-goal-label">目标 ') + K.formatWeight(model.goal) + '</text>');
     }
     if (model.areaPath) parts.push('<path d="' + model.areaPath + '" fill="url(#' + prefix + '-area)"/>');
     if (model.points.length >= 2) {
@@ -685,12 +764,12 @@
     K.ui.confirmAction = options.onConfirm || null;
     K.$('#confirmIcon').innerHTML = K.icon(options.icon || 'info', 22);
     K.$('#confirmIcon').className = 'confirm-icon' + (options.tone === 'danger' ? ' is-danger' : '');
-    K.$('#confirmTitle').textContent = options.title || '请确认';
+    K.$('#confirmTitle').textContent = options.title || K.t('请确认');
     K.$('#confirmMessage').textContent = options.message || '';
     var ok = K.$('#confirmOk');
     var cancel = K.$('#confirmCancel');
-    ok.textContent = options.confirmText || '确认';
-    cancel.textContent = options.cancelText || '取消';
+    ok.textContent = options.confirmText || K.t('确认');
+    cancel.textContent = options.cancelText || K.t('取消');
     ok.className = 'btn ' + (options.tone === 'danger' ? 'btn-danger' : 'btn-primary');
     overlay.dataset.tone = options.tone || 'primary';
     K.ui.confirmOpen = true;
@@ -743,6 +822,7 @@
   };
 
   K.renderAll = function () {
+    K.applyLanguage(K.state.language || 'zh');
     K.applyTheme(K.state.appearance && K.state.appearance.themeId);
     K.renderTab('today');
     K.renderTab('trend');
@@ -781,7 +861,7 @@
   K.topbarHtml = function () {
     return '' +
       '<header class="topbar">' +
-        '<button class="brand" type="button" data-tab="today" aria-label="KiloDiary 首页">' +
+        K.t('<button class="brand" type="button" data-tab="today" aria-label="KiloDiary 首页">') +
           '<span class="brand-mark">' + K.icon('trend', 19) + '</span>' +
           '<span class="brand-word">Kilo<span>Diary</span></span>' +
         '</button>' +
@@ -789,7 +869,7 @@
   };
 
   K.footerHtml = function (note) {
-    return '<footer class="page-footer">KiloDiary <span aria-hidden="true">·</span> ' + K.esc(note || '每天一点点，就很好') + '</footer>';
+    return '<footer class="page-footer">KiloDiary <span aria-hidden="true">·</span> ' + K.esc(note || K.t('每天一点点，就很好')) + '</footer>';
   };
 
   K.recordRowHtml = function (record) {
@@ -797,17 +877,17 @@
     var prev = idx > 0 ? K.state.records[idx - 1] : null;
     var delta = prev ? K.round1(record.weight - prev.weight) : null;
     var deltaClass = delta == null ? 'is-flat' : delta < 0 ? 'is-down' : delta > 0 ? 'is-up' : 'is-flat';
-    var deltaText = delta == null ? '首条' : delta === 0 ? '持平' : (delta < 0 ? '↓' : '↑') + ' ' + Math.abs(delta).toFixed(1);
-    var tags = record.tags.slice(0, 2).map(function (t) { return '<span class="tag-mini">' + K.esc(t) + '</span>'; }).join('');
-    var fatChip = record.bodyFat != null ? '<span class="record-fat">体脂 ' + K.formatWeight(record.bodyFat) + '%</span>' : '';
+    var deltaText = delta == null ? K.t('首条') : delta === 0 ? K.t('持平') : (delta < 0 ? '↓' : '↑') + ' ' + Math.abs(delta).toFixed(1);
+    var tags = record.tags.slice(0, 2).map(function (t) { return '<span class="tag-mini">' + K.esc(K.t(t)) + '</span>'; }).join('');
+    var fatChip = record.bodyFat != null ? K.t('<span class="record-fat">体脂 ') + K.formatWeight(record.bodyFat) + '%</span>' : '';
     var d = K.parseYmd(record.date);
-    var note = record.note ? '<span class="record-note">' + K.esc(record.note) + '</span>' : '';
-    var aria = K.formatCn(record.date) + '，' + K.recordTime(record) + ' ' + K.SLOT_LABELS[record.slot] + '，' + K.formatWeight(record.weight) + ' 公斤' + (record.bodyFat != null ? '，体脂率 ' + K.formatWeight(record.bodyFat) + '%' : '') + (delta == null ? '' : '，较上次' + (delta === 0 ? '持平' : (delta < 0 ? '下降 ' : '上升 ') + Math.abs(delta).toFixed(1) + ' 公斤')) + '，点击编辑';
+    var note = record.note ? '<span class="record-note">' + K.esc(K.t(record.note)) + '</span>' : '';
+    var aria = K.formatCn(record.date) + K.t('，') + K.recordTime(record) + ' ' + K.slotLabel(record.slot) + K.t('，') + K.formatWeight(record.weight) + K.t(' 公斤') + (record.bodyFat != null ? K.t('，体脂率 ') + K.formatWeight(record.bodyFat) + '%' : '') + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(1) + K.t(' 公斤'))) + K.t('，点击编辑');
     return '' +
       '<button type="button" class="record-row" data-action="open-record" data-record-id="' + K.esc(record.id) + '" aria-label="' + K.esc(aria) + '">' +
         '<span class="record-date"><strong>' + d.getDate() + '</strong><small>' + K.weekdayShort(record.date) + '</small></span>' +
         '<span class="record-body">' +
-          '<span class="record-meta"><span class="record-slot">' + K.recordTime(record) + ' · ' + K.SLOT_LABELS[record.slot] + '</span>' + fatChip + tags + '</span>' +
+          '<span class="record-meta"><span class="record-slot">' + K.recordTime(record) + ' · ' + K.slotLabel(record.slot) + '</span>' + fatChip + tags + '</span>' +
           note +
         '</span>' +
         '<span class="record-weight"><strong>' + K.formatWeight(record.weight) + '<small>kg</small></strong><span class="row-delta ' + deltaClass + '">' + deltaText + '</span></span>' +
