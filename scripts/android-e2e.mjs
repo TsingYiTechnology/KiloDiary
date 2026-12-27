@@ -123,7 +123,7 @@ await freshSeed(cdp);
 let initial = await evaluate(cdp, () => ({ ua: navigator.userAgent, records: window.Kilo.state.records.length, title: document.title, hero: document.querySelector('.hero-number')?.textContent || '', screenW: window.innerWidth, screenH: window.innerHeight, dpr: window.devicePixelRatio }));
 info('android webview', initial);
 check(/Android/.test(initial.ua), 'page is running inside Android WebView');
-check(initial.title === 'KiloDiary · 体重手账' && initial.records === 37 && initial.hero === '62.4', 'Android WebView renders the live 37-record demo');
+check(initial.title === 'KiloDiary · 体重手账' && initial.records === 37 && initial.hero === '62.40', 'Android WebView renders the live 37-record demo');
 check(Math.abs(initial.screenW - 411) <= 2, 'WebView layout uses the phone width (about 411 CSS px)');
 
 check((await state(cdp)).records.length === 37, 'fresh seed resets to 37 records in WebView storage');
@@ -139,7 +139,7 @@ info('screenshot', 'android-today.png');
 
 await click(cdp, '.tab[data-tab="trend"]');
 await waitFor(cdp, () => document.querySelector('#screen-trend').classList.contains('is-active') && !!document.querySelector('#trendChartWrap .chart-point'));
-check((await getText(cdp, '.range-summary strong')) === '\u22121.2', 'Android trend tab shows the −1.2 kg 30-day change');
+check((await getText(cdp, '.range-summary strong')) === '\u22121.20', 'Android trend tab shows the −1.2 kg 30-day change');
 check((await evaluate(cdp, () => document.querySelectorAll('#trendChartWrap .chart-point').length)) === 20, 'Android chart draws 20 data points');
 check((await getText(cdp, '.fat-value')) === '26.7%', 'Android trend insights show body fat 26.7%');
 /* The SVG line draws itself; wait for the animation to finish before the doc screenshot. */
@@ -191,7 +191,7 @@ await waitFor(cdp, () => document.querySelector('#screen-today').classList.conta
 await click(cdp, '.hero-cta');
 await waitFor(cdp, () => document.querySelector('#recordSheet').classList.contains('is-open'));
 await waitPaint(650);
-check((await evaluate(cdp, () => document.querySelector('#weightInput').value)) === '62.4', 'Android record sheet prefills 62.4 kg');
+check((await evaluate(cdp, () => document.querySelector('#weightInput').value)) === '62.40', 'Android record sheet prefills 62.40 kg');
 check(await evaluate(cdp, () => /^([01]\d|2[0-3]):[0-5]\d$/.test(document.querySelector('#timeInput').value)), 'Android record sheet offers a minute-precision time input');
 check((await evaluate(cdp, () => document.querySelector('#bodyFatInput').value)) === '', 'Android record sheet leaves optional body fat blank for a new record');
 await screencap('android-record-sheet.png');
@@ -278,7 +278,7 @@ const stillToday = persisted.records.find((r) => r.date === today);
 check(persisted.records.length === 38 && stillToday && stillToday.weight === 62.1, 'record survives a full app process restart in local storage');
 check(stillToday.bodyFat === 26.4 && stillToday.time === '07:35' && stillToday.slot === 'morning', 'body fat 26.4% and exact time 07:35 survive the process restart');
 check(persisted.appearance.themeId === 'sea' && await evaluate(cdp, () => document.documentElement.dataset.theme === 'sea'), 'selected sea theme survives the Android process restart');
-check((await getText(cdp, '.hero-number')) === '62.1' && (await getText(cdp, '.hero-status')) === '今天已记录 · 07:35', 'restarted app restores logged Today state and time');
+check((await getText(cdp, '.hero-number')) === '62.10' && (await getText(cdp, '.hero-status')) === '今天已记录 · 07:35', 'restarted app restores logged Today state and time');
 await screencap('android-restarted-persisted.png', ART);
 
 /* Canonical state for final verification screenshots was already captured above before interactions. */

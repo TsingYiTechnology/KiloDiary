@@ -118,7 +118,7 @@ await waitToastGone(); await scrollToSelector('.language-card', -16); await scre
 
 /* ---------- Today in English ---------- */
 await click('.tab[data-tab="today"]'); await sleep(420);
-check((await text('.hero-label')) === 'Current weight' && (await text('.hero-goal')) === 'Goal 58.0 kg', 'Today hero is in English');
+check((await text('.hero-label')) === 'Current weight' && (await text('.hero-goal')) === 'Goal 58.00 kg', 'Today hero is in English');
 check((await text('.hero-status')) === 'Not logged today' && (await text('.hero-cta')).includes("Log today's weight"), 'Today status and CTA are in English');
 check((await text('.body-label')) === 'Height' && (await text('.body-cell:nth-child(3) .body-label')) === 'BMI' && (await text('.body-cell:nth-child(4) .body-label')) === 'Body fat', 'body snapshot labels are in English');
 check((await text('.record-row .tag-mini')) === 'Fasting' && (await text('.record-row .record-slot')).includes('Morning'), 'record tags and time periods are localized');
@@ -145,7 +145,7 @@ await ev(() => document.querySelector('#recordForm').requestSubmit());
 await waitFor(() => !window.Kilo.ui.recordOpen && window.Kilo.state.records.some((r) => r.weight === 62.3 && r.note === 'Hello from the English UI')); await sleep(350);
 state = await getState(); let todayRec = state.records.find((r) => r.weight === 62.3);
 check(todayRec.bodyFat === 26.2 && todayRec.time === '07:35' && todayRec.slot === 'morning' && todayRec.tags[0] === '空腹', 'English UI saves the same canonical data values');
-check((await text('.hero-status')).includes('Logged today · 07:35') && (await text('.toast-text')).includes('Logged 62.3'), 'English Today status and toast confirm the saved entry');
+check((await text('.hero-status')).includes('Logged today · 07:35') && (await text('.toast-text')).includes('Logged 62.30'), 'English Today status and toast confirm the saved entry');
 check((await text('.record-row .record-note')) === 'Hello from the English UI' && (await text('.record-row .record-fat')).includes('Body fat'), 'user note is untouched and the body-fat chip is English');
 await checkNoCjk('English Today after save', '#screen-today');
 await click('.hero-cta'); await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open')); await sleep(280);
@@ -211,7 +211,7 @@ await click('.tab[data-tab="today"]'); await sleep(250);
 await reloadKeep();
 state = await getState();
 check(state.language === 'en' && (await ev(() => document.documentElement.lang)) === 'en' && (await ev(() => document.title)) === 'KiloDiary · Weight Journal', 'English language and document metadata persist across reload');
-check((await text('.hero-label')) === 'Current weight' && (await text('.hero-number')) === '62.3' && (await text('.record-row .tag-mini')) === 'Fasting', 'reloaded English Today shows the saved record with localized labels');
+check((await text('.hero-label')) === 'Current weight' && (await text('.hero-number')) === '62.30' && (await text('.record-row .tag-mini')) === 'Fasting', 'reloaded English Today shows the saved record with localized labels');
 await click('.tab[data-tab="profile"]'); await sleep(320);
 check(await ev(() => document.querySelector('.lang-option.is-active')?.getAttribute('data-lang') === 'en' && document.querySelector('#currentLanguageName').textContent === 'English'), 'reloaded Profile shows English as the active language');
 await click('.lang-option[data-lang="zh"]'); await sleep(450);

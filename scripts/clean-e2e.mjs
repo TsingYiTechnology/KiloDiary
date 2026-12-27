@@ -152,7 +152,7 @@ await sleep(220);
 state = await getState();
 check(state.profile.goal === 64.5 && state.profile.height === 172 && state.records.length === 0, 'setup saves the real goal and height without adding fake records');
 check((await text('.toast-text')).includes('设置完成'), 'setup completion is confirmed by toast');
-check((await text('.hero-goal')) === '目标 64.5 kg' && (await text('.hero-cta')).includes('记录第一笔体重'), 'Today shows the user-set goal and record CTA');
+check((await text('.hero-goal')) === '目标 64.50 kg' && (await text('.hero-cta')).includes('记录第一笔体重'), 'Today shows the user-set goal and record CTA');
 
 /* ---------- First real record ---------- */
 await click('.hero-cta');
@@ -171,7 +171,7 @@ await sleep(350);
 state = await getState();
 let rec = state.records[0];
 check(state.records.length === 1 && rec.weight === 70.2 && rec.bodyFat === 22.5 && rec.time === '07:40' && rec.slot === 'morning', 'first clean record stores weight, body fat and exact time');
-check((await text('.hero-number')) === '70.2' && (await text('.hero-status')).includes('今天已记录 · 07:40'), 'Today shows the first real weight with its time');
+check((await text('.hero-number')) === '70.20' && (await text('.hero-status')).includes('今天已记录 · 07:40'), 'Today shows the first real weight with its time');
 check((await text('.body-cell:nth-child(1)')).includes('172') && (await text('.body-cell:nth-child(3)')).includes('23.7') && (await text('.body-cell:nth-child(4)')).includes('22.5'), 'body snapshot uses real height, computed BMI 23.7 and body fat 22.5');
 await screenshot('clean-first-record.png', ART);
 
@@ -200,7 +200,7 @@ await appReady();
 await sleep(500);
 state = await getState();
 check(state.records.length === 1 && state.setupDone === true && state.profile.height === 172 && state.profile.goal === 64.5, 'clean profile and first record persist across reload');
-check((await text('.hero-number')) === '70.2' && !(await ev(() => window.Kilo.ui.profileOpen)), 'reload does not re-open setup and restores the real first weight');
+check((await text('.hero-number')) === '70.20' && !(await ev(() => window.Kilo.ui.profileOpen)), 'reload does not re-open setup and restores the real first weight');
 check((await count('#screen-today .record-row')) === 1, 'reload shows exactly one real record row');
 
 /* ---------- A clean build installed over pristine demo data starts blank ---------- */
