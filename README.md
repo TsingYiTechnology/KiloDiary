@@ -1,6 +1,8 @@
 # KiloDiary · 体重手账
 
-一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有四套可随时切换的配色主题，并支持 **中文 / English 双语界面**。提供 **Demo 演示版** 与 **clean 空白版** 两个构建：前者内置 37 条示例记录，后者首次启动没有任何预填体重记录。
+一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有四套可随时切换的配色主题，并支持 **中文 / English 双语界面**。推荐安装包为 `dist/KiloDiary.apk`（clean 空白版，首次启动没有任何预填体重记录）；另提供内置 37 条示例记录的 `dist/KiloDiary-demo.apk`。
+
+> 源代码仓库：[github.com/TsingYiTechnology/KiloDiary](https://github.com/TsingYiTechnology/KiloDiary)，应用内「我的」页尾也标注了地址。
 
 <img src="docs/screenshots/android-today.png" alt="KiloDiary 在 Android 模拟器中的首页" width="360">
 
@@ -12,7 +14,7 @@
 - **记录体重**：底部面板输入体重，±0.1 kg 微调；可填 **体脂率（可选，3–75%）** 和 **精确到分钟的称重时间（小时 : 分钟，如 07:35）**，时段会自动归类为晨起 / 日间 / 睡前；支持日期、标签、备注、编辑、删除并撤销。每天保留一条记录，重复日期会给出明确提示。
 - **趋势**：7 天 / 30 天 / 90 天 / 全部四种范围；折线图支持鼠标悬停、触摸滑动以及键盘 ← → 逐条查看；自动生成 30 天节奏洞察、时段统计、BMI 标尺，以及最近体脂率与较首次记录的变化。
 - **记录日历**：按月回看，有记录的日期直接显示体重，记录列表带上精确称重时间；点空白日期即可补记，点上月 / 下月切换；附带本月记录数、变化和平均值。
-- **我的**：在「配色主题」里选择奶油青柠、海盐蓝、蜜桃乌龙或雾紫，立即生效并自动记为默认配色；在「语言 / Language」卡片切换 **中文 / English**，界面、日期、星期、月份、主题名与提示会即时切换并自动保存；调整目标体重和身高，实时预览目标 BMI；导出 / 导入 JSON 备份（兼容旧版 schema 1）；恢复演示数据或清空全部记录。页面顶栏只保留品牌，不再有右上角设置按钮。
+- **我的**：在「配色主题」里选择奶油青柠、海盐蓝、蜜桃乌龙或雾紫，立即生效并自动记为默认配色；在「语言 / Language」卡片切换 **中文 / English**，界面、日期、星期、月份、主题名与提示会即时切换并自动保存；调整目标体重和身高，实时预览目标 BMI；导出 / 导入 JSON 备份（兼容旧版 schema 1）；恢复演示数据或清空全部记录；页尾还标注 [GitHub 源代码仓库](https://github.com/TsingYiTechnology/KiloDiary) 地址，点击交给系统浏览器打开。页面顶栏只保留品牌，不再有右上角设置按钮。
 - **细节**：本地持久化（含配色与语言）、空状态引导、底部面板焦点管理、Escape / 返回键分层关闭、`prefers-reduced-motion` 支持、360px 小屏适配；Android 状态栏与导航栏颜色会随主题同步。
 
 ## 截图
@@ -46,6 +48,10 @@
 | --- | --- | --- |
 | <img src="docs/screenshots/07-profile-language.png" alt="我的页面里的中文 / English 语言设置" width="260"> | <img src="docs/screenshots/08-profile-english.png" alt="英文个人页" width="260"> | <img src="docs/screenshots/09-today-english.png" alt="英文今天页" width="260"> |
 
+「我的」页尾的源代码标注：
+
+<img src="docs/screenshots/10-profile-source.png" alt="我的页面尾部标注 GitHub 源代码仓库地址" width="260">
+
 更多 Android 实机截图：[今天](docs/screenshots/android-today.png) · [记录面板](docs/screenshots/android-record-sheet.png) · [日历](docs/screenshots/android-history.png) · [我的](docs/screenshots/android-profile.png)。
 
 ## 立即体验
@@ -54,19 +60,19 @@
 
 | 构建 | 安装包 | 首次启动 | SHA-256 |
 | --- | --- | --- | --- |
-| **clean 空白版**（推荐日常使用） | [`dist/KiloDiary-clean.apk`](dist/KiloDiary-clean.apk)（83,332 字节） | **0 条记录**，先设置自己的身高与目标 | `00DCEAB9925A93A548CE9E6F2118AAB65FB8ED5E7EC25B84EA427F73252F6627` |
-| **Demo 演示版** | [`dist/KiloDiary-demo.apk`](dist/KiloDiary-demo.apk)（83,332 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `70D56AAC42180A77012AEB2A95AF33A16F5C6BECC64AB92846A10D5AE7F9135E` |
+| **KiloDiary.apk · clean 空白版**（推荐日常使用） | [`dist/KiloDiary.apk`](dist/KiloDiary.apk)（83,332 字节） | **0 条记录**，先设置自己的身高与目标 | `D6A3E2E0313A14FA959CEF42CDFB46ADA67448FDA65880998748339C7554777B` |
+| **KiloDiary-demo.apk · Demo 演示版** | [`dist/KiloDiary-demo.apk`](dist/KiloDiary-demo.apk)（83,332 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `BD63C6593C9462F0ED53A554ADA46DBC090508045BB80AB1F7D901EF3E657F04` |
 
 ```powershell
 # 已连接 Android 手机（开启 USB 调试）或模拟器时
-adb install -r .\dist\KiloDiary-clean.apk    # 空白版：首次启动 0 条记录
+adb install -r .\dist\KiloDiary.apk    # 空白版：首次启动 0 条记录
 # 或者安装带示例数据的演示版：adb install -r .\dist\KiloDiary-demo.apk
 adb shell am start -n com.kilodiary.app/.MainActivity
 ```
 
-**clean 空白版**首次启动不会展示演示目标，也不会预填任何体重记录：先填写真实的身高与目标体重（完成前「记录」入口会引导回设置），完成后才开放记体重。这个构建里没有「恢复演示数据」入口。两个 APK 使用相同包名、版本与签名，可以直接覆盖切换：若装在仍有**未改动过的演示数据**的设备上，空白版会丢弃那批示例并回到首次设置；若你已经在 Demo 里手动记过数据，那些记录会当作本地数据保留。
+**clean 空白版**首次启动不会展示演示目标，也不会预填任何体重记录：先填写真实的身高与目标体重（完成前「记录」入口会引导回设置），完成后才开放记体重。这个构建里没有「恢复演示数据」入口。`KiloDiary.apk` 与 `KiloDiary-demo.apk` 使用相同包名、版本与签名，可以直接互相覆盖切换：若装在仍有**未改动过的演示数据**的设备上，空白版会丢弃那批示例并回到首次设置；若你已经在 Demo 里手动记过数据，那些记录会当作本地数据保留。
 
-> **版本回退提醒**：当前版本按需求回到 `1.0.0`（versionCode `1`）。如果设备上装过此前的 `1.1.0`（versionCode 2），Android 默认会拒绝降级覆盖安装（模拟器上 `adb install -r -d` 也被拒绝）。请先在应用里导出备份，再卸载旧版（卸载会清除旧数据）后安装本次 APK，必要时用备份恢复；两个本次构建之间的 clean / Demo 切换不受影响。
+> **版本回退提醒**：当前版本按需求回到 `1.0.0`（versionCode `1`）。如果设备上装过此前的 `1.1.0`（versionCode 2），Android 默认会拒绝降级覆盖安装（模拟器上 `adb install -r -d` 也被拒绝）。请先在应用里导出备份，再卸载旧版（卸载会清除旧数据）后安装本次 APK，必要时用备份恢复；`KiloDiary.apk` 与 `KiloDiary-demo.apk` 之间的切换不受影响。
 
 **Demo 演示版**首次启动会带 **37 条示例称重记录**（最近 60 天）、默认目标 `58.0 kg` 与身高 `165 cm`；示例记录含体脂率（约 29.8% → 26.7%）与精确称重时间，方便直接体验身体数据、图表和洞察。点「我的 → 恢复演示数据」可随时回到这个初始状态。
 
@@ -102,10 +108,10 @@ KiloDiary/
 ├─ docs/screenshots/                             # 浏览器与 Android 模拟器截图
 └─ dist/
    ├─ KiloDiary-demo.apk                         # Demo 演示版（37 条示例记录）
-   └─ KiloDiary-clean.apk                        # clean 空白版（0 条预填记录）
+   └─ KiloDiary.apk                              # clean 空白版（0 条预填记录，推荐）
 ```
 
-**Android 壳**负责：通过 `https://appassets.androidplatform.net/` 拦截请求并离线提供打包资源；根据网页当前主题同步状态栏 / 导航栏颜色和深色图标；处理硬件返回键（先关弹层 → 回首页 → 退出）；把备份通过 MediaStore 写入系统「下载/KiloDiary」（遇到同名文件时读取并返回实际保存的文件名）；接入系统文件选择器导入 JSON；保持 WebView 本地存储持久化。
+**Android 壳**负责：通过 `https://appassets.androidplatform.net/` 拦截请求并离线提供打包资源；根据网页当前主题同步状态栏 / 导航栏颜色和深色图标；处理硬件返回键（先关弹层 → 回首页 → 退出）；把备份通过 MediaStore 写入系统「下载/KiloDiary」（遇到同名文件时读取并返回实际保存的文件名）；接入系统文件选择器导入 JSON；保持 WebView 本地存储持久化；把「我的」页尾的 GitHub 源代码链接交给系统浏览器打开（应用本身仍不申请联网权限）。
 
 **界面层**是零框架的原生 HTML / CSS / JavaScript，无网络字体、无 CDN、无图片外部链接。数字使用系统 `Bahnschrift / Roboto Condensed` 字体栈，中文使用 `Microsoft YaHei / Noto Sans SC` 系统栈。图表用 SVG 按真实记录日期映射横轴，每条记录一个数据点，支持触摸 / 鼠标 / 键盘交互。中英双语由一个 `i18n.js` 英文词典和 `K.t()` 查词组成：界面中文是默认回退与原文键，数据字段（标签、时段等）仍保存固定值以保证筛选、导入和旧备份兼容；切换语言时会重绘界面并翻译 `.tabbar` 与底部面板的静态 DOM，日期 / 星期 / 月份由本地化格式器生成。
 
@@ -119,11 +125,11 @@ KiloDiary/
 # 默认 Demo（37 条示例记录）→ dist\KiloDiary-demo.apk
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 
-# clean 空白版（无预填记录）→ dist\KiloDiary-clean.apk
+# clean 空白版（无预填记录）→ dist\KiloDiary.apk
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Variant clean
 ```
 
-脚本会自动寻找 `ANDROID_HOME` / `ANDROID_SDK_ROOT` / 默认 SDK 目录，以及 `JAVA_HOME` / Android Studio JBR。流程是 `aapt2 compile → aapt2 link → javac → d8 → zipalign → apksigner`。资源通过 `jar` 追加，以保证 ZIP 内使用 `/` 分隔的 Android AssetManager 兼容路径。默认输出 `dist/KiloDiary-demo.apk`；`-Variant clean` 会在临时 staging 中只把 `assets/www/js/build.js` 换成 clean 标记，输出 `dist/KiloDiary-clean.apk`，不会改动源码树里的 demo 默认值。两个构建分别运行同一套签名与校验步骤。
+脚本会自动寻找 `ANDROID_HOME` / `ANDROID_SDK_ROOT` / 默认 SDK 目录，以及 `JAVA_HOME` / Android Studio JBR。流程是 `aapt2 compile → aapt2 link → javac → d8 → zipalign → apksigner`。资源通过 `jar` 追加，以保证 ZIP 内使用 `/` 分隔的 Android AssetManager 兼容路径。默认输出 `dist/KiloDiary-demo.apk`；`-Variant clean` 会在临时 staging 中只把 `assets/www/js/build.js` 换成 clean 标记，输出 `dist/KiloDiary.apk`，不会改动源码树里的 demo 默认值。两个构建分别运行同一套签名与校验步骤。
 
 签名默认复用 `%USERPROFILE%\.android\debug.keystore`（不存在时会自动生成）。更换机器重新构建后若要覆盖安装，请先卸载旧版本。
 
@@ -144,7 +150,7 @@ node scripts/serve.mjs 8765
 | --- | --- | --- |
 | 浏览器 E2E · Demo | `node scripts/e2e.mjs`（Edge headless CDP :9222） | **245 项通过**，无未捕获异常 / 控制台错误 |
 | 浏览器 E2E · clean | `node scripts/clean-e2e.mjs`（同一 CDP 端口，注入 clean 标记） | **41 项通过**，无未捕获异常 / 控制台错误 |
-| 浏览器 E2E · 双语 | `node scripts/i18n-e2e.mjs`（Edge headless CDP :9222） | **104 项通过**，英文页面无中文 UI 残留，无未捕获异常 / 控制台错误 |
+| 浏览器 E2E · 双语 | `node scripts/i18n-e2e.mjs`（Edge headless CDP :9222） | **108 项通过**，英文页面无中文 UI 残留，无未捕获异常 / 控制台错误 |
 | Android E2E · Demo | `node scripts/android-e2e.mjs`（模拟器 WebView CDP :9333） | **60 项通过**，无未捕获 JS 异常 |
 | Android E2E · clean | `node scripts/android-clean-e2e.mjs`（自动安装 clean APK） | **30 项通过**，无未捕获 JS 异常 |
 | 构建与签名 | `build.ps1` 与 `build.ps1 -Variant clean` | 两者退出码 0；`apksigner verify` v2 / v3 通过 |
@@ -152,7 +158,7 @@ node scripts/serve.mjs 8765
 
 浏览器 E2E 覆盖：空白存储时初始化 37 条示例数据；四套配色主题切换、生效与刷新后持久化；移除顶栏设置按钮；体脂率越界校验与保存、编辑保留；精确时间输入与小时归类（如 21:07 → 睡前、07:35 → 晨起）；体重新增 / 编辑 / 微调 / 删除 / 撤销；图表范围切换与键盘选择；日历翻月与空日期补记；目标与身高修改后 BMI 重算；schema 2 导出下载、schema 1 兼容、非法导入拒绝与主题导入；恢复演示、清空后的空状态；360px 宽度无横向溢出。
 
-双语 E2E 覆盖：默认中文；在「我的」里点 English 后 `state.language`、`html lang`、标题、四个底部标签与整个 Profile 即时切换；Today / Trend / History 页面、记录面板、编辑面板、个人设置面板与删除 / 恢复演示 / 清空确认弹窗的文本与 `aria-label` / `placeholder` 扫描不到中文 UI 残留（仅语言选项的「中文」原生名称保留）；时段、主题名与说明、日期 / 星期 / 月份和图表提示条本地化；体重与体脂率校验、必填 / 可填文案、标签 `data-tag` 保持中文数据值而显示英文；保存记录后 toast 与按钮文案为英文；语言写入备份与 schema 校验、非法语言拒绝；360px 宽度四个英文页面无横向溢出；刷新后 English 与数据保留；切回中文后静态与动态文案全部恢复。
+双语 E2E 覆盖：默认中文；在「我的」里点 English 后 `state.language`、`html lang`、标题、四个底部标签与整个 Profile 即时切换；Today / Trend / History 页面、记录面板、编辑面板、个人设置面板与删除 / 恢复演示 / 清空确认弹窗的文本与 `aria-label` / `placeholder` 扫描不到中文 UI 残留（仅语言选项的「中文」原生名称保留）；时段、主题名与说明、日期 / 星期 / 月份和图表提示条本地化；体重与体脂率校验、必填 / 可填文案、标签 `data-tag` 保持中文数据值而显示英文；保存记录后 toast 与按钮文案为英文；语言写入备份与 schema 校验、非法语言拒绝；360px 宽度四个英文页面无横向溢出；刷新后 English 与数据保留；切回中文后静态与动态文案全部恢复；同时断言「我的」页尾的源代码标签与 GitHub 仓库地址（含本地化 `aria-label`）在中文与 English 下均存在。
 
 Android E2E 在 **Android 17（API 37）x86_64 模拟器 / WebView 145 / 1080×2400 @ 420 dpi（约 411×866 CSS px）** 上覆盖：真实 WebView 中渲染 37 条示例数据、四个页面的内容、四套配色入口与海盐蓝主题切换（图表线条随主题换色）、保存带体脂率 26.4% 与 07:35 精确时间的记录、**硬件返回键**关闭弹层、原生 MediaStore 导出（打印实际保存的文件名，同名冲突 ` (n).json` 时也读取返回路径并校验 schema 2 中的体重、体脂率、BMI 与时间）、**系统文件选择器打开与返回**、强制停止并重启后记录 / 时间 / 体脂率 / 配色仍保留、无未捕获 JS 异常。Android 实机截图由 `adb exec-out screencap -p` 采集。
 
@@ -166,10 +172,10 @@ Android 空白版 E2E：在已有 demo 演示数据的模拟器上直接覆盖�
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir=.work\edge-profile about:blank
 node scripts\e2e.mjs         # Demo，245 项
 node scripts\clean-e2e.mjs   # clean，41 项（通过 CDP 注入 clean 标记，结束后移除）
-node scripts\i18n-e2e.mjs     # 中英双语，104 项（使用同一预览服务与 Edge CDP）
+node scripts\i18n-e2e.mjs     # 中英双语，108 项（使用同一预览服务与 Edge CDP）
 ```
 
-复现 Android E2E：启动模拟器或连接手机，确保 `adb devices` 能看到设备后执行 `node scripts\android-e2e.mjs`（Demo，需已安装 `dist/KiloDiary-demo.apk`）或 `node scripts\android-clean-e2e.mjs`（clean，脚本会自行覆盖安装 `dist/KiloDiary-clean.apk`）。两者都会自动设置 `adb forward tcp:9333` 并驱动 WebView 调试接口。
+复现 Android E2E：启动模拟器或连接手机，确保 `adb devices` 能看到设备后执行 `node scripts\android-e2e.mjs`（Demo，需已安装 `dist/KiloDiary-demo.apk`）或 `node scripts\android-clean-e2e.mjs`（clean，脚本会自行覆盖安装 `dist/KiloDiary.apk`）。两者都会自动设置 `adb forward tcp:9333` 并驱动 WebView 调试接口。
 
 > 备注：在 GPU 由 SwiftShader 软件渲染的无窗口模拟器上，进程冷启动后 WebView 首帧完全绘出约需 4–5 秒；这是模拟器渲染耗时，真机通常更快。E2E 会等内容出现后再断言。
 
