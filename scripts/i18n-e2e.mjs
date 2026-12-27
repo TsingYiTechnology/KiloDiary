@@ -93,6 +93,10 @@ await click('.tab[data-tab="profile"]'); await sleep(320);
 check((await count('.language-card .lang-option')) === 2, 'Profile has a language card with two options');
 check((await text('#currentLanguageName')) === '中文' && (await text('#languageHeading')) === '语言', 'Chinese mode labels the language card in Chinese');
 check(await ev(() => document.querySelector('.lang-option.is-active')?.getAttribute('data-lang') === 'zh' && document.querySelector('.lang-option[data-lang="zh"]').getAttribute('aria-pressed') === 'true'), 'Chinese option is active and aria-pressed');
+const repoUrl = 'https://github.com/TsingYiTechnology/KiloDiary';
+check(await ev((u) => { const a = document.querySelector('.source-url'); return !!a && a.getAttribute('href') === u && a.textContent.trim() === u; }, repoUrl), 'Chinese Profile marks the source GitHub repository URL');
+check((await text('.source-label')) === '源代码', 'Chinese Profile labels the repository as source code');
+await scrollToSelector('.source-note', 0); await screenshot('10-profile-source.png');
 await scrollToSelector('.language-card', -16); await screenshot('07-profile-language.png');
 
 /* ---------- Switch to English ---------- */
@@ -106,6 +110,8 @@ check(await ev(() => document.querySelector('.lang-option.is-active')?.getAttrib
 check((await text('.toast-text')) === 'Language switched', 'language switch toast is in English');
 check((await text('.theme-option[data-theme-id="cream"] strong')) === 'Cream Lime' && (await text('.theme-option[data-theme-id="cream"] small')) === 'Warm · Bright', 'theme names and moods are localized in English');
 check((await text('#themeHeading')) === 'Color theme' && (await text('.theme-current')) === 'Cream Lime', 'theme card heading and current theme switch to English');
+check((await text('.source-label')) === 'Source code', 'English Profile translates the source-code label');
+check(await ev((u) => { const a = document.querySelector('.source-url'); return !!a && a.getAttribute('href') === u && a.getAttribute('aria-label') === 'Open the KiloDiary GitHub repository in your browser' && a.textContent.trim() === u; }, repoUrl), 'English Profile keeps the source GitHub URL and localizes its accessible label');
 await checkNoCjk('English profile', '#screen-profile', '.lang-option[data-lang="zh"]');
 await checkNoCjk('English tab bar', '.tabbar');
 await waitToastGone(); await scrollToSelector('.language-card', -16); await screenshot('08-profile-english.png');
