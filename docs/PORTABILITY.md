@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 界面与交互 | `app/src/main/assets/www` 下的原生 HTML / CSS / JS；无框架、无构建步骤、无外部字体和 CDN | 高（约 85–95%） | 主要为安全区、滚动、浏览器差异和触摸焦点做适配 |
 | 数据模型与业务逻辑 | `core.js` 中的记录、BMI、趋势、备份、i18n；`localStorage` 键 `kilodiary.state.v1` | 高 | 保留同一 schema 与迁移逻辑；WebKit 上评估存储持久性 |
-| 本地持久化 | 单键紧凑数组 JSON（`v:2`，37 条 Demo 约 1.8 KB），旧完整 JSON 自动迁移 | 高 | 轻量 WebView / PWA 可直接用；若目标浏览器会清 `localStorage`，增加 IndexedDB 适配层 |
+| 本地持久化 | 单键紧凑数组 JSON（`v:2`，37 条开发样例约 1.8 KB），旧完整 JSON 自动迁移 | 高 | 轻量 WebView / PWA 可直接用；若目标浏览器会清 `localStorage`，增加 IndexedDB 适配层 |
 | 备份导出 | 浏览器走 Blob + `<a download>`；Android 优先 `KiloNative.exportBackup()` 写 MediaStore Downloads | 中高 | PWA 用 File System Access / 下载；iOS 用分享面板或 Files 插件 |
 | 备份导入 | 共用 `<input type=file>`；Android WebView 用 `onShowFileChooser` 接系统文件选择器 | 中高 | 各平台实现文件选取；校验、schema 1/2 兼容可原样复用 |
 | 系统栏配色 | JS 调 `KiloNative.setSystemBars(...)`，有存在性检测 | 低（仅外观） | 浏览器忽略；iOS / Capacitor 用状态栏插件或接受系统默认色 |

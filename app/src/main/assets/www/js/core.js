@@ -103,7 +103,7 @@
     document.documentElement.setAttribute('lang', K.LANG === 'en' ? 'en' : 'zh-CN');
     document.title = K.t('KiloDiary · 体重手账');
     var meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute('content', K.t('KiloDiary — 一款把体重记录、趋势与目标装进手账里的安卓 Demo。'));
+    if (meta) meta.setAttribute('content', K.t('KiloDiary — 一款把体重记录、趋势与目标装进手账里的安卓应用。'));
     if (typeof K.translateStaticDom === 'function') K.translateStaticDom();
   };
 

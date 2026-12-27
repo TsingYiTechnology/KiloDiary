@@ -341,7 +341,7 @@
       "这周稳稳的。": "A steady week.",
       "，": ", ",
       "KiloDiary · 体重手账": "KiloDiary · Weight Journal",
-      "KiloDiary — 一款把体重记录、趋势与目标装进手账里的安卓 Demo。": "KiloDiary — an Android journal for weight, trends and goals.",
+      "KiloDiary — 一款把体重记录、趋势与目标装进手账里的安卓应用。": "KiloDiary — an Android journal for weight, trends and goals.",
       "今天": "Today",
       "趋势": "Trends",
       "记录": "History",

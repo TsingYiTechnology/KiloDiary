@@ -1,6 +1,6 @@
 param(
-    [ValidateSet('demo', 'clean')]
-    [string]$Variant = 'demo'
+    [ValidateSet('clean', 'demo')]
+    [string]$Variant = 'clean'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -70,9 +70,9 @@ $outApk = if ($Variant -eq 'clean') { Join-Path $distDir 'KiloDiary.apk' } else 
 if (Test-Path -LiteralPath $build) { Remove-Item -LiteralPath $build -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $gen, $classesDir, $dexDir, $distDir | Out-Null
 
-# The clean build is a separate APK: it starts with no sample records and hides
-# the demo-data restore action. Keep the default source tree on the demo variant
-# and stage only the tiny build flag override for clean.
+# The official default build is clean: it starts with no sample records and hides
+# the demo-data restore action. The demo variant is a developer-only test fixture
+# for local E2E; it is never published in a Release. Stage the tiny clean flag override.
 $assetRoot = Join-Path $root 'app\src\main'
 if ($Variant -eq 'clean') {
     $assetRoot = Join-Path $build 'variant-assets'
@@ -122,7 +122,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Adding classes.dex failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Adding web assets failed.' }
 
 # 4. Align and sign with the standard Android debug keystore. A debug-signed
-# demo APK is ready to sideload; for a public release, replace the keystore.
+# signed APK is ready to sideload; for a store release, replace the debug keystore.
 $aligned = Join-Path $build 'app-aligned.apk'
 & $zipalign -f 4 $unaligned $aligned
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed.' }
