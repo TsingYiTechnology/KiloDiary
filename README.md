@@ -11,11 +11,11 @@
 ## 功能亮点
 
 - **今天**：当前体重、较上次变化、目标进度条，以及一张四项「身体数据」卡：**身高、体重、BMI、体脂率**；下方是 30 天走势预览与最近记录。所有数字都来自真实保存的数据。
-- **记录体重**：底部面板输入体重，±0.1 kg 微调；可填 **体脂率（可选，3–75%）** 和 **精确到分钟的称重时间（小时 : 分钟，如 07:35）**，时段会自动归类为晨起 / 日间 / 睡前；支持日期、标签、备注、编辑、删除并撤销。每天保留一条记录，重复日期会给出明确提示。
+- **记录体重**：底部面板输入体重，±0.1 kg 微调；可填 **体脂率（可选，3–75%）** 和 **精确到分钟的称重时间（如 07:35）**，时段会自动归类为晨起 / 日间 / 睡前。**不知道具体时间可选「不知道具体时间」，只记日期，不伪造时刻或时段；**日期用自定义**年 / 月下拉 + 日历网格**选择（含上月 / 下月与回到今天，未来日期不可选）。支持标签、备注、编辑、删除并撤销；每天保留一条记录，重复日期会给出提示。
 - **趋势**：7 天 / 30 天 / 90 天 / 全部四种范围；折线图支持鼠标悬停、触摸滑动以及键盘 ← → 逐条查看；自动生成 30 天节奏洞察、时段统计、BMI 标尺，以及最近体脂率与较首次记录的变化。
-- **记录日历**：按月回看，有记录的日期直接显示体重，记录列表带上精确称重时间；点空白日期即可补记，点上月 / 下月切换；附带本月记录数、变化和平均值。
+- **记录日历**：按月回看，有记录的日期直接显示体重，记录列表带上精确称重时间（未记录时间的显示「时间未记」）；点空白日期即可补记，点上月 / 下月切换；附带本月记录数、变化和平均值。
 - **我的**：在「配色主题」里选择奶油青柠、海盐蓝、蜜桃乌龙或雾紫，立即生效并自动记为默认配色；在「语言 / Language」卡片切换 **中文 / English**，界面、日期、星期、月份、主题名与提示会即时切换并自动保存；调整目标体重和身高，实时预览目标 BMI；导出 / 导入 JSON 备份（兼容旧版 schema 1）；恢复演示数据或清空全部记录；页尾还标注 [GitHub 源代码仓库](https://github.com/TsingYiTechnology/KiloDiary) 地址，点击交给系统浏览器打开。页面顶栏只保留品牌，不再有右上角设置按钮。
-- **细节**：本地持久化（含配色与语言）、空状态引导、底部面板焦点管理、Escape / 返回键分层关闭、`prefers-reduced-motion` 支持、360px 小屏适配；Android 状态栏与导航栏颜色会随主题同步。
+- **细节**：本地持久化（含配色与语言）、**紧凑本地存储**、4 页逐层文字入场动效、空状态引导、底部面板焦点管理、Escape / 返回键分层关闭、`prefers-reduced-motion` 支持、360px 小屏适配；Android 状态栏与导航栏颜色会随主题同步。跨平台移植性评估见 [docs/PORTABILITY.md](docs/PORTABILITY.md)（仅评估，尚未移植）。
 
 ## 截图
 
@@ -52,6 +52,18 @@
 
 <img src="docs/screenshots/10-profile-source.png" alt="我的页面尾部标注 GitHub 源代码仓库地址" width="260">
 
+### 可选时间、日期选择器与文字动效
+
+记录面板用自定义的**年 / 月下拉 + 月内日期网格**替换原生日期框；不知道具体时间时点「不知道具体时间」，只保存日期，不保存假的 HH:mm 或时段，之后编辑时仍可补填。今天、趋势、记录、我的四页标题与关键文字有错落的模糊上浮 / 擦入入场动效，并严格尊重 `prefers-reduced-motion`。
+
+| 日期入口 | 日期选择器（年 / 月 / 日） |
+| --- | --- |
+| <img src="docs/screenshots/11-date-picker.png" alt="记录面板中的日期入口与可选称重时间" width="260"> | <img src="docs/screenshots/12-date-picker-open.png" alt="记录面板中的年月下拉与日期网格选择器" width="260"> |
+
+| 不知道具体时间 | 无时间记录的首页 |
+| --- | --- |
+| <img src="docs/screenshots/13-time-unknown.png" alt="不知道具体时间开关与时间未记提示" width="260"> | <img src="docs/screenshots/14-today-unknown-time.png" alt="首页显示今天已记录 · 时间未记" width="260"> |
+
 更多 Android 实机截图：[今天](docs/screenshots/android-today.png) · [记录面板](docs/screenshots/android-record-sheet.png) · [日历](docs/screenshots/android-history.png) · [我的](docs/screenshots/android-profile.png)。
 
 ## 立即体验
@@ -62,8 +74,8 @@
 
 | 构建 | 本地构建产物 | 首次启动 | SHA-256（本次本机构建） |
 | --- | --- | --- | --- |
-| **KiloDiary.apk · clean 空白版**（推荐日常使用） | `dist/KiloDiary.apk`（83,332 字节） | **0 条记录**，先设置自己的身高与目标 | `D6A3E2E0313A14FA959CEF42CDFB46ADA67448FDA65880998748339C7554777B` |
-| **KiloDiary-demo.apk · Demo 演示版** | `dist/KiloDiary-demo.apk`（83,332 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `BD63C6593C9462F0ED53A554ADA46DBC090508045BB80AB1F7D901EF3E657F04` |
+| **KiloDiary.apk · clean 空白版**（推荐日常使用） | `dist/KiloDiary.apk`（91,524 字节） | **0 条记录**，先设置自己的身高与目标 | `A148D0DBAA18BA72137D22B6F28CDA734E07C4506503399472EF898F235E1845` |
+| **KiloDiary-demo.apk · Demo 演示版** | `dist/KiloDiary-demo.apk`（91,524 字节） | 37 条示例记录 + 示例资料，可恢复演示 | `8E4E69A0291361441BBB74CCF4D695A38A8D18CE4073633C6F3F8EC3DC87F6AD` |
 
 先按下方「从源码构建」生成本地 APK。
 
@@ -108,7 +120,9 @@ KiloDiary/
 │  ├─ variants/clean-build.js                    # clean 变体的构建标记，仅替换 build.js
 │  ├─ serve.mjs                                  # 浏览器预览静态服务
 │  ├─ e2e.mjs · clean-e2e.mjs · i18n-e2e.mjs     # 浏览器端到端验收（Demo / clean / 双语）
+│  ├─ feature-e2e.mjs                            # 本轮新功能验收（紧凑存储 / 可选时间 / 日期选择 / 文字动效）
 │  └─ android-e2e.mjs · android-clean-e2e.mjs    # Android WebView / 原生集成验收（Demo / clean）
+├─ docs/PORTABILITY.md                           # 跨平台移植性评估（仅评估，未移植）
 ├─ docs/screenshots/                             # 浏览器与 Android 模拟器截图
 └─ dist/                                        # 本地构建输出，不入库（.gitignore 忽略）
    ├─ KiloDiary-demo.apk                         # Demo 演示版（37 条示例记录）
@@ -119,7 +133,11 @@ KiloDiary/
 
 **界面层**是零框架的原生 HTML / CSS / JavaScript，无网络字体、无 CDN、无图片外部链接。数字使用系统 `Bahnschrift / Roboto Condensed` 字体栈，中文使用 `Microsoft YaHei / Noto Sans SC` 系统栈。图表用 SVG 按真实记录日期映射横轴，每条记录一个数据点，支持触摸 / 鼠标 / 键盘交互。中英双语由一个 `i18n.js` 英文词典和 `K.t()` 查词组成：界面中文是默认回退与原文键，数据字段（标签、时段等）仍保存固定值以保证筛选、导入和旧备份兼容；切换语言时会重绘界面并翻译 `.tabbar` 与底部面板的静态 DOM，日期 / 星期 / 月份由本地化格式器生成。
 
-选择 WebView 而不是 Compose 的原因：在没有 Maven 网络的机器上也能用 Android SDK 自带工具完成构建，APK 只有约 83 KB，并且同一套界面可直接在桌面浏览器中回归与截图。
+选择 WebView 而不是 Compose 的原因：在没有 Maven 网络的机器上也能用 Android SDK 自带工具完成构建，APK 只有约 89 KB，并且同一套界面可直接在桌面浏览器中回归与截图。
+
+## 跨平台移植性评估（仅评估，未移植）
+
+完整报告见 **[docs/PORTABILITY.md](docs/PORTABILITY.md)**。界面、数据模型、双语、可选时间、日期选择器与文字动效都在无框架的 Web 层，约 85–95% 可复用；Android 壳只负责 WebView、文件导出/导入、系统栏与返回键。建议路线：**PWA → Capacitor（iOS）→ 可选 Tauri（桌面）**；不建议用 Flutter / React Native 重写。报告包含方案对比、粗略工作量、存储 / 原生时间控件 / 浏览器返回键等风险和未来验收门槛。
 
 ## 从源码构建
 
@@ -155,6 +173,7 @@ node scripts/serve.mjs 8765
 | 浏览器 E2E · Demo | `node scripts/e2e.mjs`（Edge headless CDP :9222） | **245 项通过**，无未捕获异常 / 控制台错误 |
 | 浏览器 E2E · clean | `node scripts/clean-e2e.mjs`（同一 CDP 端口，注入 clean 标记） | **41 项通过**，无未捕获异常 / 控制台错误 |
 | 浏览器 E2E · 双语 | `node scripts/i18n-e2e.mjs`（Edge headless CDP :9222） | **108 项通过**，英文页面无中文 UI 残留，无未捕获异常 / 控制台错误 |
+| 浏览器 E2E · 新功能 | `node scripts/feature-e2e.mjs`（Edge headless CDP :9222） | **97 项通过**，覆盖紧凑存储、旧态迁移、四页文字动效、日期选择器、未知时间与英文表单 |
 | Android E2E · Demo | `node scripts/android-e2e.mjs`（模拟器 WebView CDP :9333） | **60 项通过**，无未捕获 JS 异常 |
 | Android E2E · clean | `node scripts/android-clean-e2e.mjs`（自动安装 clean APK） | **30 项通过**，无未捕获 JS 异常 |
 | 构建与签名 | `build.ps1` 与 `build.ps1 -Variant clean` | 两者退出码 0；`apksigner verify` v2 / v3 通过 |
@@ -163,6 +182,8 @@ node scripts/serve.mjs 8765
 浏览器 E2E 覆盖：空白存储时初始化 37 条示例数据；四套配色主题切换、生效与刷新后持久化；移除顶栏设置按钮；体脂率越界校验与保存、编辑保留；精确时间输入与小时归类（如 21:07 → 睡前、07:35 → 晨起）；体重新增 / 编辑 / 微调 / 删除 / 撤销；图表范围切换与键盘选择；日历翻月与空日期补记；目标与身高修改后 BMI 重算；schema 2 导出下载、schema 1 兼容、非法导入拒绝与主题导入；恢复演示、清空后的空状态；360px 宽度无横向溢出。
 
 双语 E2E 覆盖：默认中文；在「我的」里点 English 后 `state.language`、`html lang`、标题、四个底部标签与整个 Profile 即时切换；Today / Trend / History 页面、记录面板、编辑面板、个人设置面板与删除 / 恢复演示 / 清空确认弹窗的文本与 `aria-label` / `placeholder` 扫描不到中文 UI 残留（仅语言选项的「中文」原生名称保留）；时段、主题名与说明、日期 / 星期 / 月份和图表提示条本地化；体重与体脂率校验、必填 / 可填文案、标签 `data-tag` 保持中文数据值而显示英文；保存记录后 toast 与按钮文案为英文；语言写入备份与 schema 校验、非法语言拒绝；360px 宽度四个英文页面无横向溢出；刷新后 English 与数据保留；切回中文后静态与动态文案全部恢复；同时断言「我的」页尾的源代码标签与 GitHub 仓库地址（含本地化 `aria-label`）在中文与 English 下均存在。
+
+本轮新功能 E2E 覆盖：**存储压缩与迁移**（37 条 Demo 的 localStorage 从 4,689 字符 / 4,937 UTF-8 字节降到 1,749 字符 / 1,809 字节；`v:2` 短键数组、标签位掩码、无时间记录空串；旧完整 JSON 自动迁移，旧无 time 字段仍按 slot 回退而显式 null 保留未知）；**日期选择器**（年 / 月下拉 12 个月、月内日期网格、未来日期禁用、选中态、上/下月、回到今天、Escape 只关选择器、焦点回到日期触发器）；**可选时间**（未知开关、空 input、无伪造时段、保存 `time:null` / `slot:null`、刷新后保留、编辑恢复与不保存关闭仍为空、Trend 提示和备份 round-trip、英文界面无残留）；**文字动效**（四页 intro 标题/overline/lede 与数字的动画名及 `getAnimations()`，`prefers-reduced-motion` 下完全停用）。
 
 Android E2E 在 **Android 17（API 37）x86_64 模拟器 / WebView 145 / 1080×2400 @ 420 dpi（约 411×866 CSS px）** 上覆盖：真实 WebView 中渲染 37 条示例数据、四个页面的内容、四套配色入口与海盐蓝主题切换（图表线条随主题换色）、保存带体脂率 26.4% 与 07:35 精确时间的记录、**硬件返回键**关闭弹层、原生 MediaStore 导出（打印实际保存的文件名，同名冲突 ` (n).json` 时也读取返回路径并校验 schema 2 中的体重、体脂率、BMI 与时间）、**系统文件选择器打开与返回**、强制停止并重启后记录 / 时间 / 体脂率 / 配色仍保留、无未捕获 JS 异常。Android 实机截图由 `adb exec-out screencap -p` 采集。
 
@@ -177,6 +198,7 @@ Android 空白版 E2E：在已有 demo 演示数据的模拟器上直接覆盖�
 node scripts\e2e.mjs         # Demo，245 项
 node scripts\clean-e2e.mjs   # clean，41 项（通过 CDP 注入 clean 标记，结束后移除）
 node scripts\i18n-e2e.mjs     # 中英双语，108 项（使用同一预览服务与 Edge CDP）
+node scripts\feature-e2e.mjs  # 本轮新功能，97 项（使用同一预览服务与 Edge CDP）
 ```
 
 复现 Android E2E：启动模拟器或连接手机，确保 `adb devices` 能看到设备后执行 `node scripts\android-e2e.mjs`（Demo，需已安装 `dist/KiloDiary-demo.apk`）或 `node scripts\android-clean-e2e.mjs`（clean，脚本会自行覆盖安装 `dist/KiloDiary.apk`）。两者都会自动设置 `adb forward tcp:9333` 并驱动 WebView 调试接口。
@@ -186,10 +208,12 @@ node scripts\i18n-e2e.mjs     # 中英双语，108 项（使用同一预览服�
 ## 数据与边界
 
 - 记录和目标数据保存在 WebView 的 `localStorage`（键名 `kilodiary.state.v1`）。不需要账号，不上传云端。
-- 每条记录保存：`id`、`date`、`weight`（kg）、`time`（`HH:mm`，24 小时制）、由时间自动推导的 `slot`（晨起 / 日间 / 睡前）、`bodyFat`（%，可为 `null`）、`tags` 与 `note`。身高、目标体重在 `profile` 中，BMI 始终按 `体重 ÷ 身高(m)²` 实时计算。
+- **紧凑本地存储（v2）**：状态编码为短键对象 `{ v:2, r:[记录数组…], p:[目标,身高], t:主题, s:示例标记, d:设置完成, l:语言 }`；每条记录为 `[id, date, weight, bodyFat(0 表示空), time(空串=未知), tags位掩码, note?]`。37 条 Demo 的 state 从 4,689 字符 / 4,937 UTF-8 字节降到 1,749 字符 / 1,809 字节（约 -63%）；旧版整段 state JSON 在首次读取时自动迁移，备份仍使用可读的 schema 2 对象数组，不要求外部工具理解内部存储格式。
+- **Android 设置里的存储占用**：系统「应用信息」显示的 MB 级数据包含 WebView 运行时、代码缓存和本地存储 LevelDB 等（并非单条记录的 JSON）。模拟器 `pm clear` 后首次启动实测 App size 168 kB、User data 422 kB、Cache 328 kB、Total 0.92 MB；清数据前的大量 E2E 操作曾累积到 4.73 MB user data。KiloDiary 本身只保留一个 localStorage 键并把记录 JSON 压缩到约 1.8 KB。
+- 每条记录保存：`id`、`date`、`weight`（kg）、`time`（`HH:mm` 24 小时制，可为 `null`）、由时间自动推导的 `slot`（晨起 / 日间 / 睡前，可为 `null`）、`bodyFat`（%，可为 `null`）、`tags` 与 `note`。不知道具体时间时 `time` 与 `slot` 都为 `null`，界面显示「时间未记」，不会伪造时刻或时段。身高、目标体重在 `profile` 中，BMI 始终按 `体重 ÷ 身高(m)²` 实时计算。
 - 导出格式为 `{ app: "KiloDiary", schema: 2, exportedAt, profile: { goal, height }, appearance: { themeId }, language: "zh" | "en", records: [{ id, date, weight, time, slot, bodyFat, bmi, tags, note }] }`；每行的 `bmi` 是按导出时身高计算的派生值。导入会校验标记、版本、日期、体重、体脂率 3–75%、时间、标签与重复日期，最多 2000 条，并先二次确认后整体应用。`language` 为可选字段，只接受 `zh` / `en`；旧备份没有该字段时保留当前界面语言。
-- 兼容旧版 **schema 1** 备份：没有体脂率的记录导入为 `null`（界面显示 —，不会伪造数值）；没有时间的记录按原时段回退到 07:30 / 13:30 / 21:30，并重新归类；旧备份不会改动当前配色与界面语言。
-- 每天仅保留一条记录；日期冲突时给出明确提示，不会静默覆盖已有日期。称重时间精确到分钟，输入范围以原生时间控件为准。
+- 兼容旧版 **schema 1** 备份：没有体脂率的记录导入为 `null`（界面显示 —，不会伪造数值）；**缺少 `time` 字段**的旧记录按原时段回退到 07:30 / 13:30 / 21:30 并重新归类；而显式的 `time:null` / `slot:null` 是新的「不知道具体时间」，读取与导入时都保留未知；旧备份不会改动当前配色与界面语言。
+- 每天仅保留一条记录；日期冲突时给出明确提示，不会静默覆盖已有日期。有精确时间时按 24 小时 `HH:mm` 保存并自动归类；也可点「不知道具体时间」只保存日期（`time:null, slot:null`），之后仍可编辑补填。日期可选范围从 1900 年到今天，未来日期不可选。
 - BMI 按中国成人常用切点展示（`<18.5`、`18.5–23.9`、`24–27.9`、`≥28`），仅为一般性参考，不构成医疗建议。体脂率只是你手动记录的数值（3–75%），本 Demo 不做性别 / 年龄参考区间或健康判断。
 - **clean 空白版**首次启动时没有体重记录，也没有「恢复演示数据」入口；设置前页面显示「尚未设置目标」/「—」，点击记录会先进入身高与目标设置，完成后才开放记体重。身高、目标 BMI 与进度只会基于你填写并保存的真实资料计算。
 - 两个构建使用同一个包名、版本与 `localStorage` 键。clean 启动时若读到未改动过的 Demo 示例状态（`sample=true`），会丢弃示例并回到空白首次设置；手动记过或导入的数据视为本地数据保留。Demo 构建的「恢复演示数据」仍会载入 37 条示例。
