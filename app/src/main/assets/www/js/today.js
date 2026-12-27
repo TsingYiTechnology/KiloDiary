@@ -4,17 +4,18 @@
 
   function heroHtml(sum) {
     var profile = K.state.profile;
+    var setupPending = K.IS_CLEAN && !K.state.setupDone;
     var goalText = K.formatWeight(profile.goal);
     if (!K.state.records.length) {
       return '' +
         '<article class="hero-card hero-empty">' +
           '<div class="hero-top">' +
             '<span class="hero-status"><span class="dot"></span>从今天开始</span>' +
-            '<span class="hero-goal">目标 ' + goalText + ' kg</span>' +
+            '<span class="hero-goal">' + (setupPending ? '尚未设置目标' : '目标 ' + goalText + ' kg') + '</span>' +
           '</div>' +
           '<h2 class="hero-empty-title">第一笔记录，<br>是看见变化的开始。</h2>' +
           '<p class="hero-empty-copy">不用完美，记下此刻就好。</p>' +
-          '<button class="hero-cta" type="button" data-action="log-today"><span>记录第一笔体重</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
+          '<button class="hero-cta" type="button" data-action="log-today"><span>' + (setupPending ? '设置身高与目标' : '记录第一笔体重') + '</span><span class="cta-arrow">' + K.icon('arrowRight', 20) + '</span></button>' +
         '</article>';
     }
 
@@ -47,10 +48,10 @@
     }
 
     return '' +
-      '<article class="hero-card" aria-label="当前体重 ' + K.formatWeight(latest.weight) + ' 公斤，目标 ' + goalText + ' 公斤">' +
+      '<article class="hero-card" aria-label="当前体重 ' + K.formatWeight(latest.weight) + ' 公斤' + (setupPending ? '' : '，目标 ' + goalText + ' 公斤') + '">' +
         '<div class="hero-top">' +
           '<span class="hero-status"><span class="dot"></span>' + status + '</span>' +
-          '<span class="hero-goal">目标 ' + goalText + ' kg</span>' +
+          '<span class="hero-goal">' + (setupPending ? '尚未设置目标' : '目标 ' + goalText + ' kg') + '</span>' +
         '</div>' +
         '<div class="hero-weight-row">' +
           '<div>' +

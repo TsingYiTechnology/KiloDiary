@@ -145,7 +145,7 @@
     <div class="sheet-grab" aria-hidden="true"></div>
     <header class="sheet-head">
       <div>
-        <p class="eyebrow">YOUR GOALS</p>
+        <p id="profileSheetEyebrow" class="eyebrow">YOUR GOALS</p>
         <h2 id="profileSheetTitle">调整目标与身高</h2>
       </div>
       <button class="icon-btn sheet-close" type="button" data-action="close-sheets" aria-label="关闭设置面板">
@@ -158,24 +158,24 @@
         <div class="form-group">
           <label for="goalInput" class="form-label">目标体重</label>
           <div class="control-wrap">
-            <input id="goalInput" class="control has-unit" type="number" inputmode="decimal" min="30" max="300" step="0.1" required>
+            <input id="goalInput" class="control has-unit" type="number" inputmode="decimal" min="30" max="300" step="0.1" placeholder="例如 60.0" required>
             <span class="control-unit">kg</span>
           </div>
         </div>
         <div class="form-group">
           <label for="heightInput" class="form-label">身高</label>
           <div class="control-wrap">
-            <input id="heightInput" class="control has-unit" type="number" inputmode="numeric" min="120" max="220" step="1" required>
+            <input id="heightInput" class="control has-unit" type="number" inputmode="numeric" min="120" max="220" step="1" placeholder="例如 165" required>
             <span class="control-unit">cm</span>
           </div>
         </div>
       </div>
       <p id="goalPreview" class="goal-preview">输入有效的目标体重和身高后，这里会显示目标 BMI。</p>
-      <p class="field-hint">身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。</p>
+      <p id="profileFieldHint" class="field-hint">身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。</p>
       <p id="profileFormError" class="form-error" role="alert" hidden></p>
       <div class="sheet-actions">
         <button class="btn btn-ghost" type="button" data-action="close-sheets">取消</button>
-        <button class="btn btn-primary" type="submit">保存设置</button>
+        <button id="profileSubmitBtn" class="btn btn-primary" type="submit">保存设置</button>
       </div>
     </form>
   </section>
@@ -198,6 +198,7 @@
   <input id="importInput" type="file" accept=".json,application/json" hidden>
   <noscript>KiloDiary 需要启用 JavaScript 才能运行。</noscript>
 
+  <script src="js/build.js"></script>
   <script src="js/core.js"></script>
   <script src="js/today.js"></script>
   <script src="js/trend.js"></script>

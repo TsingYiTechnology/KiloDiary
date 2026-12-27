@@ -2,6 +2,8 @@
   'use strict';
 
   var K = window.Kilo = {};
+  K.BUILD = window.KILO_BUILD || { variant: 'demo', clean: false };
+  K.IS_CLEAN = Boolean(K.BUILD.clean);
   K.STORE_KEY = 'kilodiary.state.v1';
   K.SLOT_LABELS = { morning: '晨起', afternoon: '日间', evening: '睡前' };
   K.TAGS = ['空腹', '运动后', '大餐后', '正常饮食', '状态不错'];
@@ -221,7 +223,9 @@
     var themeId = raw.appearance && raw.appearance.themeId;
     if (!themeId && typeof raw.theme === 'string') themeId = raw.theme;
     if (!K.THEMES.some(function (t) { return t.id === themeId; })) themeId = 'cream';
-    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: { themeId: themeId }, sample: Boolean(raw.sample) };
+    var sample = Boolean(raw.sample);
+    var setupDone = !K.IS_CLEAN || raw.setupDone === true || (!sample && records.length > 0);
+    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: { themeId: themeId }, sample: sample, setupDone: setupDone };
   };
 
   K.seedBodyFat = function (daysAgo, index) {
@@ -248,8 +252,13 @@
     });
   };
 
+  K.createCleanState = function () {
+    return { schema: 2, records: [], profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: false, setupDone: false };
+  };
+
   K.createDefaultState = function () {
-    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true };
+    if (K.IS_CLEAN) return K.createCleanState();
+    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true, setupDone: true };
   };
 
   K.loadState = function () {
@@ -259,9 +268,13 @@
         var normalized = K.normalizeState(JSON.parse(raw));
         // Pristine demo data from before body-fat/time existed is upgraded in place.
         // Any user edit sets sample=false, so personal records are never rewritten.
-        if (normalized && !(normalized.sample && normalized.records.some(function (r) { return r.bodyFat == null; }))) return normalized;
+        var legacySample = normalized && normalized.sample && normalized.records.some(function (r) { return r.bodyFat == null; });
+        // The clean build treats untouched demo records (same package storage) as
+        // sample data and discards them, so installing it over a demo starts blank.
+        var demoInClean = K.IS_CLEAN && normalized && normalized.sample;
+        if (normalized && !legacySample && !demoInClean) return normalized;
       }
-    } catch (error) { /* First run or storage disabled: fall through to demo data. */ }
+    } catch (error) { /* First run or storage disabled: fall through to the build's initial state. */ }
     var fresh = K.createDefaultState();
     try { window.localStorage.setItem(K.STORE_KEY, JSON.stringify(fresh)); } catch (error) {}
     return fresh;

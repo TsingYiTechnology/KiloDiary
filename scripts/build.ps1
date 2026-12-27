@@ -1,3 +1,7 @@
+param(
+    [ValidateSet('demo', 'clean')]
+    [string]$Variant = 'demo'
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -61,11 +65,23 @@ $resDir = Join-Path $root 'app\src\main\res'
 $srcDir = Join-Path $root 'app\src\main\java'
 $assetsDir = Join-Path $root 'app\src\main\assets'
 $distDir = Join-Path $root 'dist'
-$outApk = Join-Path $distDir 'KiloDiary-demo.apk'
+$outApk = if ($Variant -eq 'clean') { Join-Path $distDir 'KiloDiary-clean.apk' } else { Join-Path $distDir 'KiloDiary-demo.apk' }
 
 if (Test-Path -LiteralPath $build) { Remove-Item -LiteralPath $build -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $gen, $classesDir, $dexDir, $distDir | Out-Null
 
+# The clean build is a separate APK: it starts with no sample records and hides
+# the demo-data restore action. Keep the default source tree on the demo variant
+# and stage only the tiny build flag override for clean.
+$assetRoot = Join-Path $root 'app\src\main'
+if ($Variant -eq 'clean') {
+    $assetRoot = Join-Path $build 'variant-assets'
+    $stageAssets = Join-Path $assetRoot 'assets'
+    Copy-Item -LiteralPath (Join-Path $root 'app\src\main\assets') -Destination $stageAssets -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $root 'scripts\variants\clean-build.js') -Destination (Join-Path $stageAssets 'www\js\build.js') -Force
+}
+
+Write-Host "Variant:     $Variant"
 Write-Host "SDK:         $sdk"
 Write-Host "Platform:    $platformName"
 Write-Host "Build-tools: $($buildTools.Name)"
@@ -102,7 +118,7 @@ Copy-Item -LiteralPath $skeleton -Destination $unaligned -Force
 & $jar uf $unaligned -C $dexDir classes.dex
 if ($LASTEXITCODE -ne 0) { throw 'Adding classes.dex failed.' }
 # Add offline web assets through jar so ZIP entry names use forward slashes (AssetManager-compatible).
-& $jar uf $unaligned -C (Join-Path $root 'app\src\main') assets
+& $jar uf $unaligned -C $assetRoot assets
 if ($LASTEXITCODE -ne 0) { throw 'Adding web assets failed.' }
 
 # 4. Align and sign with the standard Android debug keystore. A debug-signed

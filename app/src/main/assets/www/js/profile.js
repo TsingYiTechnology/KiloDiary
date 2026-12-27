@@ -35,9 +35,18 @@
   }
 
   K.openProfileSheet = function () {
+    var setupPending = K.IS_CLEAN && !K.state.setupDone;
     K.ui.lastFocused = document.activeElement;
-    K.$('#goalInput').value = K.formatWeight(K.state.profile.goal);
-    K.$('#heightInput').value = String(K.state.profile.height);
+    var eyebrow = K.$('#profileSheetEyebrow');
+    var title = K.$('#profileSheetTitle');
+    var submit = K.$('#profileSubmitBtn');
+    var hint = K.$('#profileFieldHint');
+    if (eyebrow) eyebrow.textContent = setupPending ? 'FIRST THINGS FIRST' : 'YOUR GOALS';
+    if (title) title.textContent = setupPending ? '先设置你的起点' : '调整目标与身高';
+    if (submit) submit.textContent = setupPending ? '开始使用' : '保存设置';
+    if (hint) hint.textContent = setupPending ? '先填写真实的身高和目标体重；之后随时可以调整。' : '身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。';
+    K.$('#goalInput').value = setupPending ? '' : K.formatWeight(K.state.profile.goal);
+    K.$('#heightInput').value = setupPending ? '' : String(K.state.profile.height);
     clearProfileError();
     updateGoalPreview();
     K.ui.profileOpen = true;
@@ -75,11 +84,13 @@
       K.$('#heightInput').focus();
       return;
     }
+    var wasSetup = K.IS_CLEAN && !K.state.setupDone;
     K.state.profile = { goal: K.round1(goal), height: Math.round(height) };
+    K.state.setupDone = true;
     K.persist();
     K.closeProfileSheet(false);
     K.renderAll();
-    K.toast('目标与身高已更新');
+    K.toast(wasSetup ? '设置完成，开始记录吧' : '目标与身高已更新');
   }
 
   function buildBackup() {
@@ -183,6 +194,7 @@
     K.state.profile = data.profile;
     if (data.appearance && data.appearance.themeId) K.state.appearance = { themeId: data.appearance.themeId };
     K.state.sample = false;
+    K.state.setupDone = true;
     K.sortRecords();
     K.persist();
     K.ui.trendRange = '30d';
@@ -222,14 +234,16 @@
     var profile = K.state.profile;
     var targetBmi = K.bmiInfo(profile.goal, profile.height);
     var count = K.state.records.length;
+    var setupPending = K.IS_CLEAN && !K.state.setupDone;
     var chip = count === 0 ? '空手账' : (K.state.sample ? '演示数据' : '本地数据');
-    var profileCopy = count === 0 ? '还没有记录，等你写下第一笔。' : '已记录 ' + count + ' 天，慢慢来就好。';
+    var profileCopy = setupPending ? '先设置身高和目标体重，再记下第一笔。' : (count === 0 ? '还没有记录，等你写下第一笔。' : '已记录 ' + count + ' 天，慢慢来就好。');
     var goalCopy;
-    if (!count) goalCopy = '记下第一笔体重后，就能看到目标进度。';
+    if (setupPending) goalCopy = '还没设置身高和目标体重。花一分钟填好，BMI 和目标进度才会按你的数据计算。';
+    else if (!count) goalCopy = '记下第一笔体重后，就能看到目标进度。';
     else if (sum.goalReached) goalCopy = '你已经到达目标体重，今天也值得小小庆祝一下。';
     else if (sum.toward >= 0) goalCopy = '已向目标前进 ' + Math.abs(sum.toward).toFixed(1) + ' kg，继续按自己的节奏走。';
     else goalCopy = '目标还在前方，不急，我们慢慢来。';
-    var targetBmiText = targetBmi ? targetBmi.value.toFixed(1) : '—';
+    var targetBmiText = setupPending ? '—' : (targetBmi ? targetBmi.value.toFixed(1) : '—');
     var currentTheme = K.getTheme(K.state.appearance.themeId);
     var themeOptions = K.THEMES.map(function (t) {
       var on = t.id === currentTheme.id;
@@ -239,6 +253,11 @@
         '<span class="theme-check" aria-hidden="true">' + K.icon('check', 13) + '</span>' +
       '</button>';
     }).join('');
+    var resetDemoRow = K.IS_CLEAN ? '' : '' +
+      '<button class="menu-row" type="button" data-action="reset-demo">' +
+        '<span class="menu-icon">' + K.icon('refresh', 19) + '</span>' +
+        '<span class="menu-copy"><strong>恢复演示数据</strong><span>重新载入 ' + K.SEED_POINTS.length + ' 条示例记录</span></span>' + K.icon('chevronRight', 17) +
+      '</button>';
 
     var html = K.topbarHtml() +
       '<section class="intro" aria-labelledby="profileTitle">' +
@@ -248,7 +267,7 @@
       '</section>' +
       '<section class="profile-card" aria-label="本地档案">' +
         '<div class="profile-avatar">' + K.icon('leaf', 23) + '</div>' +
-        '<div class="profile-copy"><p class="eyebrow">LOCAL PROFILE</p><h2>KiloDiary 体验档案</h2><p>' + profileCopy + '</p></div>' +
+        '<div class="profile-copy"><p class="eyebrow">LOCAL PROFILE</p><h2>' + (K.IS_CLEAN ? '我的本地档案' : 'KiloDiary 体验档案') + '</h2><p>' + profileCopy + '</p></div>' +
         '<span class="profile-chip">' + chip + '</span>' +
       '</section>' +
       '<section class="card theme-card" aria-labelledby="themeHeading">' +
@@ -262,11 +281,11 @@
       '<section class="card goal-card" aria-labelledby="goalHeading">' +
         '<div class="section-heading">' +
           '<div><p class="eyebrow">YOUR NORTH STAR</p><h2 id="goalHeading">我的目标</h2></div>' +
-          '<button class="text-link" type="button" data-action="edit-profile">' + K.icon('edit', 14) + '调整</button>' +
+          '<button class="text-link" type="button" data-action="edit-profile">' + K.icon('edit', 14) + (setupPending ? '去设置' : '调整') + '</button>' +
         '</div>' +
         '<div class="goal-grid">' +
-          '<div><span>目标体重</span><strong>' + K.formatWeight(profile.goal) + '<small>kg</small></strong></div>' +
-          '<div><span>身高</span><strong>' + profile.height + '<small>cm</small></strong></div>' +
+          '<div><span>目标体重</span><strong>' + (setupPending ? '—' : K.formatWeight(profile.goal) + '<small>kg</small>') + '</strong></div>' +
+          '<div><span>身高</span><strong>' + (setupPending ? '—' : profile.height + '<small>cm</small>') + '</strong></div>' +
           '<div><span>目标 BMI</span><strong>' + targetBmiText + '</strong></div>' +
         '</div>' +
         '<p class="goal-copy">' + goalCopy + '</p>' +
@@ -280,10 +299,7 @@
           '<span class="menu-icon">' + K.icon('upload', 19) + '</span>' +
           '<span class="menu-copy"><strong>导入备份</strong><span>从 KiloDiary 备份文件恢复</span></span>' + K.icon('chevronRight', 17) +
         '</button>' +
-        '<button class="menu-row" type="button" data-action="reset-demo">' +
-          '<span class="menu-icon">' + K.icon('refresh', 19) + '</span>' +
-          '<span class="menu-copy"><strong>恢复演示数据</strong><span>重新载入 ' + K.SEED_POINTS.length + ' 条示例记录</span></span>' + K.icon('chevronRight', 17) +
-        '</button>' +
+        resetDemoRow +
         '<button class="menu-row is-danger" type="button" data-action="clear-all">' +
           '<span class="menu-icon">' + K.icon('trash', 19) + '</span>' +
           '<span class="menu-copy"><strong>清空全部记录</strong><span>删除本机上的全部体重记录</span></span>' + K.icon('chevronRight', 17) +
@@ -319,6 +335,7 @@
     if (input) { input.value = ''; input.click(); }
   };
   K.ui.actions['reset-demo'] = function () {
+    if (K.IS_CLEAN) return;
     K.openConfirm({
       title: '恢复演示数据？',
       message: '当前全部记录、目标、身高与配色都会被内置的 ' + K.SEED_POINTS.length + ' 条示例记录替换。',

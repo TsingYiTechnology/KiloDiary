@@ -75,6 +75,7 @@
 
   K.openRecordSheet = function (options) {
     options = options || {};
+    if (K.IS_CLEAN && !K.state.setupDone) { K.openProfileSheet(); return; }
     var record = options.recordId ? K.findById(options.recordId) : null;
     if (options.recordId && !record) return;
     K.ui.lastFocused = document.activeElement;
@@ -218,6 +219,7 @@
   }
 
   function saveRecord() {
+    if (K.IS_CLEAN && !K.state.setupDone) { K.closeRecordSheet(false); K.openProfileSheet(); return; }
     clearRecordError();
     var hiddenId = K.$('#recordId');
     var editingId = hiddenId.value || null;
