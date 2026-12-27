@@ -71,9 +71,17 @@
       }
       var rec = monthRecordsByDate[date];
       var isToday = date === today;
-      var label = K.formatCn(date) + (rec ? K.t('，体重 ') + K.formatWeight(rec.weight) + K.t(' 公斤，点击查看') : isToday ? K.t('，今天，还没有记录，点击记录') : K.t('，没有记录，点击补记'));
+      var recLabel = rec ? (rec.weight != null ? K.t('，体重 ') + K.formatWeight(rec.weight) + K.t(' 公斤，点击查看') : K.t('，身体数据，点击查看')) : '';
+      var label = K.formatCn(date) + (rec ? recLabel : isToday ? K.t('，今天，还没有记录，点击记录') : K.t('，没有记录，点击补记'));
       var cls = 'cal-day' + (rec ? ' has-record' : '') + (isToday ? ' is-today' : '');
-      var sub = rec ? '<span class="cal-weight">' + K.formatWeight(rec.weight) + '</span>' : (isToday ? K.t('<span class="cal-weight">今天</span>') : '<span class="cal-weight" aria-hidden="true"></span>');
+      var sub;
+      if (rec) {
+        if (rec.weight != null) sub = '<span class="cal-weight">' + K.formatWeight(rec.weight) + '</span>';
+        else if (rec.bmiManual != null) sub = '<span class="cal-weight">BMI ' + Number(rec.bmiManual).toFixed(1) + '</span>';
+        else if (rec.bodyFat != null) sub = '<span class="cal-weight">' + K.formatPercent(rec.bodyFat) + '%</span>';
+        else if (rec.waist != null) sub = '<span class="cal-weight">' + rec.waist + 'cm</span>';
+        else sub = '<span class="cal-weight">' + rec.height + 'cm</span>';
+      } else sub = isToday ? K.t('<span class="cal-weight">今天</span>') : '<span class="cal-weight" aria-hidden="true"></span>';
       cells.push('<button type="button" class="' + cls + '" data-action="open-day" data-date="' + date + '" aria-label="' + K.esc(label) + '"><span class="cal-num">' + day + '</span>' + sub + '</button>');
     }
 
@@ -92,14 +100,15 @@
 
   function monthStripHtml(monthRecords) {
     if (!monthRecords.length) return '';
-    var first = monthRecords[0], last = monthRecords[monthRecords.length - 1];
-    var change = monthRecords.length >= 2 ? K.round4(last.weight - first.weight) : 0;
-    var avg = monthRecords.reduce(function (sum, r) { return sum + r.weight; }, 0) / monthRecords.length;
+    var weightMonth = monthRecords.filter(function (r) { return r.weight != null; });
+    var first = weightMonth[0], last = weightMonth[weightMonth.length - 1];
+    var change = weightMonth.length >= 2 ? K.round4(last.weight - first.weight) : null;
+    var avg = weightMonth.length ? weightMonth.reduce(function (sum, r) { return sum + r.weight; }, 0) / weightMonth.length : null;
     return '' +
       K.t('<div class="month-strip" aria-label="本月小结">') +
         K.t('<div><span>本月记录</span><strong>') + monthRecords.length + K.t('<small>天</small></strong></div>') +
-        K.t('<div><span>本月变化</span><strong>') + K.signed(change, 2) + '<small>kg</small></strong></div>' +
-        K.t('<div><span>本月平均</span><strong>') + K.formatWeight(avg) + '<small>kg</small></strong></div>' +
+        K.t('<div><span>本月变化</span><strong>') + (change == null ? '—' : K.signed(change, 2)) + '<small>kg</small></strong></div>' +
+        K.t('<div><span>本月平均</span><strong>') + (avg == null ? '—' : K.formatWeight(avg)) + '<small>kg</small></strong></div>' +
       '</div>';
   }
 

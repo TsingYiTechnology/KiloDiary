@@ -25,9 +25,10 @@
     { id: '7d', short: '7天', label: '近 7 天', days: 7 },
     { id: '30d', short: '30天', label: '近 30 天', days: 30 },
     { id: '90d', short: '90天', label: '近 90 天', days: 90 },
+    { id: '365d', short: '365天', label: '近 365 天', days: 365 },
     { id: 'all', short: '全部', label: '全部记录', days: null }
   ];
-  K.DEFAULT_PROFILE = { goal: 58.0, height: 165 };
+  K.DEFAULT_PROFILE = { goal: 58.0, height: 165, birthDate: null, sex: null };
 
   K.THEMES = [
     { id: 'cream', name: '奶油青柠', mood: '温暖 · 元气', bg: '#F6F4EC', preview: { bg: '#F6F4EC', brand: '#173F2F', accent: '#D7F77E' } },
@@ -269,22 +270,41 @@
   K.findById = function (id) { var list = K.state.records; for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i]; } return null; };
   K.indexOfId = function (id) { var list = K.state.records; for (var i = 0; i < list.length; i++) { if (list[i].id === id) return i; } return -1; };
 
+  K.weightRecords = function () { return K.state ? K.state.records.filter(function (r) { return r.weight != null; }) : []; };
+  K.metricRecords = function (metric) { if (!K.state) return []; return K.state.records.filter(function (r) { return r[metric] != null; }); };
+
   K.normalizeRecord = function (raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) return null;
     var parsed = K.parseYmd(raw.date);
     if (isNaN(parsed.getTime()) || K.toYmd(parsed) !== raw.date) return null;
-    var weight = Number(raw.weight);
-    if (!isFinite(weight) || weight < 30 || weight > 300) return null;
-    weight = K.round4(weight);
+    var weight = null;
+    if (raw.weight !== undefined && raw.weight !== null && raw.weight !== '') {
+      var w = Number(raw.weight);
+      if (!isFinite(w) || w < 30 || w > 300) return null;
+      weight = K.round4(w);
+    }
     var bodyFat = null;
     if (raw.bodyFat !== undefined && raw.bodyFat !== null && raw.bodyFat !== '') {
       var fat = Number(raw.bodyFat);
-      if (isFinite(fat)) {
-        fat = K.round1(fat);
-        if (fat >= 3 && fat <= 75) bodyFat = fat;
-      }
+      if (isFinite(fat)) { fat = K.round1(fat); if (fat >= 3 && fat <= 75) bodyFat = fat; }
     }
+    var height = null;
+    if (raw.height !== undefined && raw.height !== null && raw.height !== '') {
+      var h = Number(raw.height);
+      if (isFinite(h)) { h = K.round1(h); if (h >= 80 && h <= 250) height = h; }
+    }
+    var waist = null;
+    if (raw.waist !== undefined && raw.waist !== null && raw.waist !== '') {
+      var wa = Number(raw.waist);
+      if (isFinite(wa)) { wa = K.round1(wa); if (wa >= 30 && wa <= 300) waist = wa; }
+    }
+    var bmiManual = null;
+    if (raw.bmiManual !== undefined && raw.bmiManual !== null && raw.bmiManual !== '') {
+      var bm = Number(raw.bmiManual);
+      if (isFinite(bm)) { bm = K.round1(bm); if (bm >= 8 && bm <= 80) bmiManual = bm; }
+    }
+    if (weight == null && bodyFat == null && height == null && waist == null && bmiManual == null) return null;
     var legacySlot = K.SLOT_LABELS[raw.slot] ? raw.slot : 'morning';
     var time = null, slot = null;
     if (K.isValidTime(raw.time)) {
@@ -299,7 +319,7 @@
     var tags = Array.isArray(raw.tags) ? raw.tags.filter(function (t) { return typeof t === 'string' && K.TAGS.indexOf(t) !== -1; }).slice(0, 5) : [];
     var note = typeof raw.note === 'string' ? raw.note.slice(0, 60) : '';
     var id = typeof raw.id === 'string' && raw.id.length >= 1 && raw.id.length <= 80 ? raw.id : K.makeId();
-    return { id: id, date: raw.date, weight: weight, bodyFat: bodyFat, time: time, slot: slot, tags: tags, note: note };
+    return { id: id, date: raw.date, weight: weight, bodyFat: bodyFat, height: height, waist: waist, bmiManual: bmiManual, time: time, slot: slot, tags: tags, note: note };
   };
 
   K.normalizeProfile = function (raw) {
@@ -307,7 +327,13 @@
     var height = raw && isFinite(Number(raw.height)) ? Number(raw.height) : K.DEFAULT_PROFILE.height;
     goal = Math.min(300, Math.max(30, K.round4(goal)));
     height = Math.min(220, Math.max(120, Math.round(height)));
-    return { goal: goal, height: height };
+    var birthDate = null;
+    if (raw && typeof raw.birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.birthDate)) {
+      var bd = K.parseYmd(raw.birthDate);
+      if (!isNaN(bd.getTime()) && K.toYmd(bd) === raw.birthDate && raw.birthDate <= K.todayKey() && bd.getFullYear() >= 1900) birthDate = raw.birthDate;
+    }
+    var sex = raw && (raw.sex === 'male' || raw.sex === 'female') ? raw.sex : null;
+    return { goal: goal, height: height, birthDate: birthDate, sex: sex };
   };
 
   K.normalizeState = function (raw) {
@@ -357,12 +383,12 @@
   };
 
   K.createCleanState = function () {
-    return { schema: 2, records: [], profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: false, setupDone: false, language: 'zh' };
+    return { schema: 2, records: [], profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height, birthDate: null, sex: null }, appearance: { themeId: 'cream' }, sample: false, setupDone: false, language: 'zh' };
   };
 
   K.createDefaultState = function () {
     if (K.IS_CLEAN) return K.createCleanState();
-    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true, setupDone: true, language: 'zh' };
+    return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height, birthDate: null, sex: null }, appearance: { themeId: 'cream' }, sample: true, setupDone: true, language: 'zh' };
   };
 
   K.encodeStoredState = function (state) {
@@ -371,12 +397,18 @@
       for (var i = 0; i < K.TAGS.length; i++) {
         if (r.tags && r.tags.indexOf(K.TAGS[i]) !== -1) mask |= (1 << i);
       }
-      var row = [r.id, r.date, r.weight, r.bodyFat == null ? 0 : r.bodyFat, K.recordHasTime(r) ? r.time : '', mask];
-      if (r.note) row.push(r.note);
+      var row = [r.id, r.date, r.weight == null ? 0 : r.weight, r.bodyFat == null ? 0 : r.bodyFat, K.recordHasTime(r) ? r.time : '', mask];
+      var extra = r.height != null || r.waist != null || r.bmiManual != null;
+      if (r.note || extra) row.push(r.note || '');
+      if (extra) {
+        row.push(r.height == null ? 0 : r.height);
+        row.push(r.waist == null ? 0 : r.waist);
+        row.push(r.bmiManual == null ? 0 : r.bmiManual);
+      }
       return row;
     });
     return JSON.stringify({
-      v: 2, r: records, p: [state.profile.goal, state.profile.height],
+      v: 2, r: records, p: [state.profile.goal, state.profile.height, state.profile.birthDate || '', state.profile.sex || ''],
       t: state.appearance.themeId, s: state.sample ? 1 : 0,
       d: state.setupDone ? 1 : 0, l: state.language === 'en' ? 'en' : 'zh'
     });
@@ -392,15 +424,18 @@
         if (mask & (1 << i)) tags.push(K.TAGS[i]);
       }
       return {
-        id: row[0], date: row[1], weight: row[2],
+        id: row[0], date: row[1], weight: row[2] ? Number(row[2]) : null,
         bodyFat: row[3] ? row[3] : null,
+        height: row[7] ? Number(row[7]) : null,
+        waist: row[8] ? Number(row[8]) : null,
+        bmiManual: row[9] ? Number(row[9]) : null,
         time: time, slot: time ? K.slotForTime(time) : null,
         tags: tags, note: typeof row[6] === 'string' ? row[6] : ''
       };
     }).filter(Boolean);
     return {
       schema: 2, records: records,
-      profile: { goal: payload.p ? payload.p[0] : null, height: payload.p ? payload.p[1] : null },
+      profile: { goal: payload.p ? payload.p[0] : null, height: payload.p ? payload.p[1] : null, birthDate: payload.p ? payload.p[2] : null, sex: payload.p ? payload.p[3] : null },
       appearance: { themeId: payload.t }, sample: Boolean(payload.s),
       setupDone: Boolean(payload.d), language: payload.l === 'en' ? 'en' : 'zh'
     };
@@ -478,7 +513,7 @@
   };
 
   K.rangePoints = function (rangeId) {
-    var records = K.state.records;
+    var records = K.weightRecords();
     if (rangeId === 'all') return records.slice();
     var spec = K.getRangeSpec(rangeId);
     var today = K.todayKey();
@@ -487,7 +522,7 @@
   };
 
   K.summary = function () {
-    var records = K.state.records;
+    var records = K.weightRecords();
     var first = records.length ? records[0] : null;
     var latest = records.length ? records[records.length - 1] : null;
     var previous = records.length > 1 ? records[records.length - 2] : null;
@@ -543,7 +578,7 @@
   };
 
   K.paceInfo = function () {
-    var records = K.state.records;
+    var records = K.weightRecords();
     var today = K.todayKey();
     var start = K.addDays(today, -29);
     var pts = records.filter(function (r) { return r.date >= start && r.date <= today; });
@@ -595,6 +630,76 @@
       d += ' C' + f(c1x) + ' ' + f(c1y) + ',' + f(c2x) + ' ' + f(c2y) + ',' + f(p2.x) + ' ' + f(p2.y);
     }
     return d;
+  };
+
+  K.ageAt = function (date) {
+    var birth = K.state.profile.birthDate;
+    if (!birth) return null;
+    var b = K.parseYmd(birth), d = K.parseYmd(date);
+    if (isNaN(b.getTime()) || isNaN(d.getTime()) || d < b) return null;
+    var age = d.getFullYear() - b.getFullYear();
+    var m = d.getMonth() - b.getMonth();
+    if (m < 0 || (m === 0 && d.getDate() < b.getDate())) age--;
+    return age >= 0 && age <= 120 ? age : null;
+  };
+
+  K.heightAt = function (date) {
+    var h = null;
+    var recs = K.state.records;
+    for (var i = 0; i < recs.length; i++) {
+      if (recs[i].date > date) break;
+      if (recs[i].height != null) h = recs[i].height;
+    }
+    return h != null ? h : (K.state.profile && K.state.profile.height ? K.state.profile.height : null);
+  };
+
+  K.syncProfileHeightFromRecords = function () {
+    var recs = K.state.records;
+    for (var i = recs.length - 1; i >= 0; i--) {
+      if (recs[i].height != null) { K.state.profile.height = Math.min(220, Math.max(120, Math.round(recs[i].height))); return true; }
+    }
+    return false;
+  };
+
+  K.bmiForRecord = function (record) {
+    if (!record) return null;
+    if (record.bmiManual != null) return record.bmiManual;
+    if (record.weight == null) return null;
+    var h = K.heightAt(record.date);
+    if (!h) return null;
+    var val = record.weight / Math.pow(h / 100, 2);
+    return isFinite(val) ? K.round1(val) : null;
+  };
+
+  K.bmiInfoForRecord = function (record) {
+    var val = K.bmiForRecord(record);
+    if (val == null) return null;
+    var b = K.bmiInfo(100, 100);
+    b.value = Math.round(val * 10) / 10;
+    if (b.value < 18.5) { b.category = K.t('偏轻'); b.tone = 'low'; }
+    else if (b.value < 24) { b.category = K.t('正常范围'); b.tone = 'normal'; }
+    else if (b.value < 28) { b.category = K.t('超重'); b.tone = 'high'; }
+    else { b.category = K.t('肥胖'); b.tone = 'high'; }
+    b.pct = Math.max(0, Math.min(100, (b.value - 16) / 16 * 100));
+    return b;
+  };
+
+  K.estimateBodyFat = function (record, method) {
+    if (record.bodyFat != null) return record.bodyFat;
+    var p = K.state.profile;
+    if (!p.birthDate || !p.sex) return null;
+    var age = K.ageAt(record.date);
+    if (age == null) return null;
+    var sex = p.sex === 'male' ? 1 : 0;
+    var h = K.heightAt(record.date), w = record.weight, wa = record.waist;
+    var bmi = K.bmiForRecord(record);
+    var val = null;
+    if (method === 'bmi' && bmi != null) val = 1.2 * bmi + 0.23 * age - 5.4 - 10.8 * sex;
+    else if (method === 'waist' && h != null && wa != null) val = 64 - 20 * (h / wa) + 12 * sex;
+    else if (method === 'waistSlim' && w != null && wa != null) val = (wa * 0.74 - (w * 0.082 + (sex ? 44.74 : 34.89))) / w * 100;
+    if (val == null || !isFinite(val)) return null;
+    if (val < 1 || val > 80) return null;
+    return K.round1(val);
   };
 
   K.chartModel = function (rangeId) {
@@ -944,25 +1049,60 @@
     return '<footer class="page-footer">KiloDiary <span aria-hidden="true">·</span> ' + K.esc(note || K.t('每天一点点，就很好')) + '</footer>';
   };
 
+  K.recordMetricsText = function (record) {
+    var bits = [];
+    if (record.weight != null) bits.push(K.formatWeight(record.weight) + K.t(' kg'));
+    if (record.bodyFat != null) bits.push(K.t('体脂 ') + K.formatPercent(record.bodyFat) + '%');
+    if (record.bmiManual != null) bits.push('BMI ' + Number(record.bmiManual).toFixed(1));
+    if (record.height != null) bits.push(K.t('身高 ') + record.height + ' cm');
+    if (record.waist != null) bits.push(K.t('腰围 ') + record.waist + ' cm');
+    return bits.join(' · ');
+  };
+
   K.recordRowHtml = function (record) {
-    var idx = K.indexOfId(record.id);
-    var prev = idx > 0 ? K.state.records[idx - 1] : null;
-    var delta = prev ? K.round4(record.weight - prev.weight) : null;
+    var weightList = K.weightRecords();
+    var wi = -1;
+    for (var wj = 0; wj < weightList.length; wj++) { if (weightList[wj].id === record.id) { wi = wj; break; } }
+    var prev = wi > 0 ? weightList[wi - 1] : null;
+    var hasWeight = record.weight != null;
+    var delta = hasWeight && prev ? K.round4(record.weight - prev.weight) : null;
     var deltaClass = delta == null ? 'is-flat' : delta < 0 ? 'is-down' : delta > 0 ? 'is-up' : 'is-flat';
     var deltaText = delta == null ? K.t('首条') : delta === 0 ? K.t('持平') : (delta < 0 ? '↓' : '↑') + ' ' + Math.abs(delta).toFixed(2);
     var tags = record.tags.slice(0, 2).map(function (t) { return '<span class="tag-mini">' + K.esc(K.t(t)) + '</span>'; }).join('');
-    var fatChip = record.bodyFat != null ? K.t('<span class="record-fat">体脂 ') + K.formatPercent(record.bodyFat) + '%</span>' : '';
+    var chips = '';
+    if (record.bodyFat != null) chips += K.t('<span class="record-fat">体脂 ') + K.formatPercent(record.bodyFat) + '%</span>';
+    if (record.bmiManual != null) chips += '<span class="record-fat">BMI ' + Number(record.bmiManual).toFixed(1) + '</span>';
+    if (record.height != null) chips += K.t('<span class="record-fat">身高 ') + record.height + ' cm</span>';
+    if (record.waist != null) chips += K.t('<span class="record-fat">腰围 ') + record.waist + ' cm</span>';
     var d = K.parseYmd(record.date);
     var note = record.note ? '<span class="record-note">' + K.esc(K.t(record.note)) + '</span>' : '';
-    var aria = K.formatCn(record.date) + K.t('，') + K.recordWhenText(record) + K.t('，') + K.formatWeight(record.weight) + K.t(' 公斤') + (record.bodyFat != null ? K.t('，体脂率 ') + K.formatPercent(record.bodyFat) + '%' : '') + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(2) + K.t(' 公斤'))) + K.t('，点击编辑');
+    var ariaBits = [];
+    if (record.weight != null) ariaBits.push(K.formatWeight(record.weight) + K.t(' 公斤'));
+    if (record.bodyFat != null) ariaBits.push(K.t('体脂率 ') + K.formatPercent(record.bodyFat) + '%');
+    if (record.bmiManual != null) ariaBits.push('BMI ' + Number(record.bmiManual).toFixed(1));
+    if (record.height != null) ariaBits.push(K.t('身高 ') + record.height + ' ' + K.t('厘米'));
+    if (record.waist != null) ariaBits.push(K.t('腰围 ') + record.waist + ' ' + K.t('厘米'));
+    var aria = K.formatCn(record.date) + K.t('，') + K.recordWhenText(record) + K.t('，') + ariaBits.join(K.t('，')) + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(2) + K.t(' 公斤'))) + K.t('，点击编辑');
+    var right;
+    if (hasWeight) {
+      right = '<span class="record-weight"><strong>' + K.formatWeight(record.weight) + '<small>kg</small></strong><span class="row-delta ' + deltaClass + '">' + deltaText + '</span></span>';
+    } else if (record.bmiManual != null) {
+      right = '<span class="record-weight"><strong>' + Number(record.bmiManual).toFixed(1) + '</strong><span class="row-delta is-flat">BMI</span></span>';
+    } else if (record.bodyFat != null) {
+      right = '<span class="record-weight"><strong>' + K.formatPercent(record.bodyFat) + '<small>%</small></strong><span class="row-delta is-flat">' + K.t('体脂') + '</span></span>';
+    } else if (record.waist != null) {
+      right = '<span class="record-weight"><strong>' + record.waist + '<small>cm</small></strong><span class="row-delta is-flat">' + K.t('腰围') + '</span></span>';
+    } else {
+      right = '<span class="record-weight"><strong>' + record.height + '<small>cm</small></strong><span class="row-delta is-flat">' + K.t('身高') + '</span></span>';
+    }
     return '' +
       '<button type="button" class="record-row" data-action="open-record" data-record-id="' + K.esc(record.id) + '" aria-label="' + K.esc(aria) + '">' +
         '<span class="record-date"><strong>' + d.getDate() + '</strong><small>' + K.weekdayShort(record.date) + '</small></span>' +
         '<span class="record-body">' +
-          '<span class="record-meta"><span class="record-slot' + (K.recordHasTime(record) ? '' : ' is-unknown') + '">' + K.esc(K.recordWhenText(record)) + '</span>' + fatChip + tags + '</span>' +
+          '<span class="record-meta"><span class="record-slot' + (K.recordHasTime(record) ? '' : ' is-unknown') + '">' + K.esc(K.recordWhenText(record)) + '</span>' + chips + tags + '</span>' +
           note +
         '</span>' +
-        '<span class="record-weight"><strong>' + K.formatWeight(record.weight) + '<small>kg</small></strong><span class="row-delta ' + deltaClass + '">' + deltaText + '</span></span>' +
+        right +
       '</button>';
   };
 

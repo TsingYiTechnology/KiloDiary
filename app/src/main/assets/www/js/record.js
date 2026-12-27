@@ -216,6 +216,12 @@
     input.value = value === '' || value == null ? '' : K.formatWeightInput(value);
   }
 
+  function fillOptional(selector, value) {
+    var input = K.$(selector);
+    if (!input) return;
+    input.value = value === '' || value == null ? '' : String(value);
+  }
+
   K.openRecordSheet = function (options) {
     options = options || {};
     if (K.IS_CLEAN && !K.state.setupDone) { K.openProfileSheet(); return; }
@@ -228,9 +234,13 @@
     if (date > today) date = today;
 
     K.$('#recordId').value = record ? record.id : '';
-    fillWeight(record ? record.weight : (K.state.records.length ? K.state.records[K.state.records.length - 1].weight : ''));
+    var weightList = K.weightRecords();
+    fillWeight(record ? record.weight : (weightList.length ? weightList[weightList.length - 1].weight : ''));
     var bodyFatInput = K.$('#bodyFatInput');
     if (bodyFatInput) bodyFatInput.value = record && record.bodyFat != null ? K.formatPercent(record.bodyFat) : '';
+    fillOptional('#recordHeightInput', record && record.height != null ? record.height : '');
+    fillOptional('#recordWaistInput', record && record.waist != null ? record.waist : '');
+    fillOptional('#recordBmiInput', record && record.bmiManual != null ? record.bmiManual : '');
     var dateInput = K.$('#dateInput');
     dateInput.value = date;
     if (K.ui.datePickerOpen) K.closeDatePicker(false);
@@ -344,7 +354,8 @@
     var raw = String(input.value).replace(',', '.').trim();
     var current = Number(raw);
     if (raw === '' || !isFinite(current)) {
-      current = K.state.records.length ? K.state.records[K.state.records.length - 1].weight : 60.0;
+      var weightListAdjust = K.weightRecords();
+      current = weightListAdjust.length ? weightListAdjust[weightListAdjust.length - 1].weight : 60.0;
     }
     current = Math.min(300, Math.max(30, K.round4(current + delta)));
     input.value = K.formatWeightInput(current);
@@ -357,7 +368,7 @@
     if (!rec) return;
     K.openConfirm({
       title: K.t('删除这条记录？'),
-      message: K.formatCn(rec.date, false) + ' · ' + K.formatWeight(rec.weight) + K.t(' kg。删除后可以在提示条中撤销。'),
+      message: K.formatCn(rec.date, false) + ' · ' + (rec.weight != null ? K.formatWeight(rec.weight) + K.t(' kg') : K.t('身体数据记录')) + K.t('。删除后可以在提示条中撤销。'),
       confirmText: K.t('删除'),
       cancelText: K.t('再想想'),
       tone: 'danger',
@@ -369,7 +380,7 @@
   function deleteRecordWithUndo(id) {
     var rec = K.findById(id);
     if (!rec) return;
-    var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, bodyFat: rec.bodyFat, time: rec.time, slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
+    var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, bodyFat: rec.bodyFat, height: rec.height, waist: rec.waist, bmiManual: rec.bmiManual, time: rec.time, slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
     var index = K.indexOfId(id);
     K.state.records.splice(index, 1);
     K.state.sample = false;
@@ -399,18 +410,21 @@
     var editingId = hiddenId.value || null;
     var weightInput = K.$('#weightInput');
     var rawWeight = String(weightInput.value).replace(',', '.').trim();
-    var weight = Number(rawWeight);
-    if (rawWeight === '' || !isFinite(weight)) {
-      showRecordError(K.t('请输入体重，支持 30–300 kg，最多四位小数。'));
-      weightInput.focus();
-      return;
+    var weight = null;
+    if (rawWeight !== '') {
+      weight = Number(rawWeight);
+      if (!isFinite(weight)) {
+        showRecordError(K.t('请输入体重，支持 30–300 kg，最多四位小数。'));
+        weightInput.focus();
+        return;
+      }
+      if (weight < 30 || weight > 300) {
+        showRecordError(K.t('体重需要在 30–300 kg 之间，请检查后再保存。'));
+        weightInput.focus();
+        return;
+      }
+      weight = K.round4(weight);
     }
-    if (weight < 30 || weight > 300) {
-      showRecordError(K.t('体重需要在 30–300 kg 之间，请检查后再保存。'));
-      weightInput.focus();
-      return;
-    }
-    weight = K.round4(weight);
 
     var bodyFatInput = K.$('#bodyFatInput');
     var rawBodyFat = bodyFatInput ? String(bodyFatInput.value).replace(',', '.').trim() : '';
@@ -423,6 +437,48 @@
         return;
       }
       bodyFat = K.round1(bodyFat);
+    }
+
+    var heightInput = K.$('#recordHeightInput');
+    var rawHeight = heightInput ? String(heightInput.value).replace(',', '.').trim() : '';
+    var height = null;
+    if (rawHeight !== '') {
+      height = Number(rawHeight);
+      if (!isFinite(height) || height < 80 || height > 250) {
+        showRecordError(K.t('身高需要在 80–250 cm 之间，或留空不填。'));
+        if (heightInput) heightInput.focus();
+        return;
+      }
+      height = K.round1(height);
+    }
+    var waistInput = K.$('#recordWaistInput');
+    var rawWaist = waistInput ? String(waistInput.value).replace(',', '.').trim() : '';
+    var waist = null;
+    if (rawWaist !== '') {
+      waist = Number(rawWaist);
+      if (!isFinite(waist) || waist < 30 || waist > 300) {
+        showRecordError(K.t('腰围需要在 30–300 cm 之间，或留空不填。'));
+        if (waistInput) waistInput.focus();
+        return;
+      }
+      waist = K.round1(waist);
+    }
+    var bmiInput = K.$('#recordBmiInput');
+    var rawBmi = bmiInput ? String(bmiInput.value).replace(',', '.').trim() : '';
+    var bmiManual = null;
+    if (rawBmi !== '') {
+      bmiManual = Number(rawBmi);
+      if (!isFinite(bmiManual) || bmiManual < 8 || bmiManual > 80) {
+        showRecordError(K.t('BMI 需要在 8–80 之间，或留空不填。'));
+        if (bmiInput) bmiInput.focus();
+        return;
+      }
+      bmiManual = K.round1(bmiManual);
+    }
+    if (weight == null && bodyFat == null && height == null && waist == null && bmiManual == null) {
+      showRecordError(K.t('请至少填写体重、身高、BMI、体脂率或腰围中的一项。'));
+      weightInput.focus();
+      return;
     }
 
     var dateInput = K.$('#dateInput');
@@ -466,18 +522,20 @@
     if (editingId) {
       var rec = K.findById(editingId);
       if (!rec) { showRecordError(K.t('没有找到这条记录，请关闭后重试。')); return; }
-      rec.date = date; rec.weight = weight; rec.bodyFat = bodyFat; rec.time = time; rec.slot = slot; rec.tags = tags; rec.note = note;
+      rec.date = date; rec.weight = weight; rec.bodyFat = bodyFat; rec.height = height; rec.waist = waist; rec.bmiManual = bmiManual; rec.time = time; rec.slot = slot; rec.tags = tags; rec.note = note;
       message = K.t('记录已更新');
     } else if (other) {
-      other.weight = weight; other.bodyFat = bodyFat; other.time = time; other.slot = slot; other.tags = tags; other.note = note;
+      other.weight = weight; other.bodyFat = bodyFat; other.height = height; other.waist = waist; other.bmiManual = bmiManual; other.time = time; other.slot = slot; other.tags = tags; other.note = note;
       message = K.t('已更新当天的记录');
     } else {
-      K.state.records.push({ id: K.makeId(), date: date, weight: weight, bodyFat: bodyFat, time: time, slot: slot, tags: tags, note: note });
-      message = date === today ? K.t('已记下 ') + K.formatWeight(weight) + K.t(' kg · 今天') : K.t('已补记 ') + K.formatCn(date, false) + K.t(' 的记录');
+      K.state.records.push({ id: K.makeId(), date: date, weight: weight, bodyFat: bodyFat, height: height, waist: waist, bmiManual: bmiManual, time: time, slot: slot, tags: tags, note: note });
+      if (weight != null) message = date === today ? K.t('已记下 ') + K.formatWeight(weight) + K.t(' kg · 今天') : K.t('已补记 ') + K.formatCn(date, false) + K.t(' 的记录');
+      else message = date === today ? K.t('已记下今日身体数据') : K.t('已补记 ') + K.formatCn(date, false) + K.t(' 的身体数据');
     }
 
     K.state.sample = false;
     K.sortRecords();
+    K.syncProfileHeightFromRecords();
     K.persist();
     K.closeRecordSheet(false);
     K.renderAll();
@@ -492,8 +550,10 @@
       saveRecord();
     });
     K.$('#weightInput').addEventListener('input', clearRecordError);
-    var bodyFatInputInit = K.$('#bodyFatInput');
-    if (bodyFatInputInit) bodyFatInputInit.addEventListener('input', clearRecordError);
+    ['#bodyFatInput', '#recordHeightInput', '#recordWaistInput', '#recordBmiInput'].forEach(function (sel) {
+      var input = K.$(sel);
+      if (input) input.addEventListener('input', clearRecordError);
+    });
     K.$('#dateInput').addEventListener('change', function () {
       clearRecordError();
       K.updateRecordFormMeta();

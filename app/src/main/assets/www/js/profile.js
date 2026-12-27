@@ -26,8 +26,9 @@
     var bmi = K.bmiInfo(goal, height);
     if (!bmi) { preview.textContent = K.t('输入有效的目标体重和身高后，这里会显示目标 BMI。'); return; }
     var copy = K.t('目标 BMI ') + bmi.value.toFixed(1) + ' · ' + bmi.category + K.t('。');
-    if (K.state.records.length) {
-      var latest = K.state.records[K.state.records.length - 1];
+    var weightRecords = K.weightRecords();
+    if (weightRecords.length) {
+      var latest = weightRecords[weightRecords.length - 1];
       var diff = K.round4(Math.abs(goal - latest.weight));
       copy += diff < 0.005 ? K.t('已经到达现在设定的目标。') : K.t('距离当前体重还有 ') + diff.toFixed(2) + K.t(' kg。');
     }
@@ -47,6 +48,10 @@
     if (hint) hint.textContent = setupPending ? K.t('先填写真实的身高和目标体重；之后随时可以调整。') : K.t('身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。');
     K.$('#goalInput').value = setupPending ? '' : K.formatWeightInput(K.state.profile.goal);
     K.$('#heightInput').value = setupPending ? '' : String(K.state.profile.height);
+    var bdInput = K.$('#birthDateInput');
+    if (bdInput) { bdInput.max = K.todayKey(); bdInput.value = K.state.profile.birthDate || ''; }
+    var sexSel = K.$('#sexSelect');
+    if (sexSel) sexSel.value = K.state.profile.sex || '';
     clearProfileError();
     updateGoalPreview();
     K.ui.profileOpen = true;
@@ -84,8 +89,22 @@
       K.$('#heightInput').focus();
       return;
     }
+    var bdInput = K.$('#birthDateInput');
+    var bdVal = bdInput ? String(bdInput.value || '').trim() : '';
+    var birthDate = K.state.profile.birthDate || null;
+    if (bdVal !== '') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(bdVal) || bdVal > K.todayKey() || K.toYmd(K.parseYmd(bdVal)) !== bdVal || Number(bdVal.slice(0, 4)) < 1900) {
+        showProfileError(K.t('请输入有效且不晚于今天的出生日期。'));
+        if (bdInput) bdInput.focus();
+        return;
+      }
+      birthDate = bdVal;
+    } else birthDate = null;
+    var sexSel = K.$('#sexSelect');
+    var sexVal = sexSel ? String(sexSel.value || '') : '';
+    if (sexVal !== '' && sexVal !== 'male' && sexVal !== 'female') sexVal = '';
     var wasSetup = K.IS_CLEAN && !K.state.setupDone;
-    K.state.profile = { goal: K.round4(goal), height: Math.round(height) };
+    K.state.profile = { goal: K.round4(goal), height: Math.round(height), birthDate: birthDate, sex: sexVal || null };
     K.state.setupDone = true;
     K.persist();
     K.closeProfileSheet(false);
@@ -99,7 +118,7 @@
       app: 'KiloDiary',
       schema: 2,
       exportedAt: new Date().toISOString(),
-      profile: { goal: K.state.profile.goal, height: height },
+      profile: { goal: K.state.profile.goal, height: height, birthDate: K.state.profile.birthDate || null, sex: K.state.profile.sex || null },
       appearance: { themeId: K.state.appearance.themeId },
       language: K.state.language,
       sample: Boolean(K.state.sample),
@@ -108,7 +127,10 @@
         return {
           id: r.id, date: r.date, weight: r.weight, time: K.recordHasTime(r) ? r.time : null,
           bodyFat: r.bodyFat == null ? null : r.bodyFat,
-          bmi: bmi ? bmi.value : null,
+          height: r.height == null ? null : r.height,
+          waist: r.waist == null ? null : r.waist,
+          bmiManual: r.bmiManual == null ? null : r.bmiManual,
+          bmi: K.bmiForRecord(r),
           slot: r.slot, tags: r.tags.slice(), note: r.note
         };
       })
@@ -144,7 +166,7 @@
         return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的标签无效。') };
       }
       var normalized = K.normalizeRecord(raw);
-      if (!normalized) return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的日期或体重无效。') };
+      if (!normalized) return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的身体数据无效。') };
       if (seenDates[normalized.date]) return { error: K.t('备份中出现了重复的日期：') + normalized.date + K.t('。') };
       seenDates[normalized.date] = true;
       if (seenIds[normalized.id]) normalized.id = K.makeId();
@@ -164,7 +186,8 @@
       if (payload.language !== 'zh' && payload.language !== 'en') return { error: K.t('备份的语言设置无效。') };
       language = payload.language;
     }
-    return { data: { schema: 2, records: records, profile: { goal: K.round4(goal), height: Math.round(height) }, sample: false, appearance: themeId ? { themeId: themeId } : null, language: language } };
+    var normProfile = K.normalizeProfile({ goal: goal, height: height, birthDate: payload.profile.birthDate, sex: payload.profile.sex });
+    return { data: { schema: 2, records: records, profile: normProfile, sample: false, appearance: themeId ? { themeId: themeId } : null, language: language } };
   }
   K.validateBackup = parseBackup;
 

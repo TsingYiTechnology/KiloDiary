@@ -74,7 +74,7 @@
         </label>
         <button class="weight-step" type="button" data-action="weight-up" aria-label="体重增加 0.1 公斤">+</button>
       </div>
-      <p class="field-hint">每天一条记录，慢慢来就好。</p>
+      <p class="field-hint">每天一条记录，慢慢来就好。只填其中一项也可以保存。</p>
 
       <div class="form-group bodyfat-group">
         <div class="label-row">
@@ -85,7 +85,19 @@
           <input id="bodyFatInput" name="bodyFat" class="control has-unit" type="number" inputmode="decimal" min="3" max="75" step="0.1" placeholder="例如 26.8" autocomplete="off">
           <span class="control-unit">%</span>
         </div>
-        <p class="field-hint">没有测量可以留空，之后随时可以补填。</p>
+        <p class="field-hint">可自定义填写；留空时，若资料完整会显示估算值。没有测量也可以留空。</p>
+      </div>
+
+      <div class="form-group more-metrics-group">
+        <div class="label-row">
+          <span class="form-label">更多身体数据 <small>可选 · 可单独填写</small></span>
+        </div>
+        <div class="metric-input-grid">
+          <label class="metric-field" for="recordHeightInput"><span>身高 cm</span><input id="recordHeightInput" type="number" inputmode="decimal" min="80" max="250" step="0.1" placeholder="例如 165" autocomplete="off"></label>
+          <label class="metric-field" for="recordWaistInput"><span>腰围 cm</span><input id="recordWaistInput" type="number" inputmode="decimal" min="30" max="300" step="0.1" placeholder="例如 75.0" autocomplete="off"></label>
+          <label class="metric-field" for="recordBmiInput"><span>BMI</span><input id="recordBmiInput" type="number" inputmode="decimal" min="8" max="80" step="0.1" placeholder="例如 22.0" autocomplete="off"></label>
+        </div>
+        <p class="field-hint">体重可以留空。身高、腰围会连成曲线；BMI 留空时按体重和身高自动计算。</p>
       </div>
 
       <div class="form-group">
@@ -196,6 +208,21 @@
           </div>
         </div>
       </div>
+      <div class="form-row profile-birth-grid">
+        <div class="form-group">
+          <label for="birthDateInput" class="form-label">出生日期 <small>可选</small></label>
+          <input id="birthDateInput" class="control" type="date" min="1900-01-01">
+        </div>
+        <div class="form-group">
+          <label for="sexSelect" class="form-label">性别 <small>可选</small></label>
+          <select id="sexSelect" class="control">
+            <option value="">请选择</option>
+            <option value="male">男</option>
+            <option value="female">女</option>
+          </select>
+        </div>
+      </div>
+      <p class="field-hint">填写出生日期和性别后，会出现三种体脂率估算曲线；估算仅供参考。</p>
       <p id="goalPreview" class="goal-preview">输入有效的目标体重和身高后，这里会显示目标 BMI。</p>
       <p id="profileFieldHint" class="field-hint">身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。</p>
       <p id="profileFormError" class="form-error" role="alert" hidden></p>

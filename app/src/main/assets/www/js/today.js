@@ -6,7 +6,7 @@
     var profile = K.state.profile;
     var setupPending = K.IS_CLEAN && !K.state.setupDone;
     var goalText = K.formatWeight(profile.goal);
-    if (!K.state.records.length) {
+    if (!sum.latest) {
       return '' +
         '<article class="hero-card hero-empty">' +
           '<div class="hero-top">' +
@@ -70,11 +70,11 @@
   }
 
   function bodySnapshotHtml() {
-    var records = K.state.records;
+    var records = K.weightRecords();
     var latest = records[records.length - 1];
     var previous = records.length > 1 ? records[records.length - 2] : null;
     var profile = K.state.profile;
-    var bmi = K.bmiInfo(latest.weight, profile.height);
+    var bmi = K.bmiInfoForRecord(latest);
     var fat = K.latestBodyFatRecord();
     var fatInfo = K.bodyFatSummary();
     var weightChange = previous ? K.round4(latest.weight - previous.weight) : null;
@@ -102,8 +102,8 @@
             '</div>' +
             '<div class="body-cell">' +
               '<div class="body-cell-head"><span class="body-label">BMI</span>' + bmiChip + '</div>' +
-              '<strong>' + bmi.value.toFixed(1) + '</strong>' +
-              K.t('<span class="body-sub">按身高 ') + profile.height + K.t(' cm 计算</span>') +
+              '<strong>' + (bmi ? bmi.value.toFixed(1) : '—') + '</strong>' +
+              (latest.bmiManual != null ? K.t('<span class="body-sub">手动录入</span>') : K.t('<span class="body-sub">按身高 ') + profile.height + K.t(' cm 计算</span>')) +
             '</div>' +
             '<div class="body-cell">' +
               K.t('<div class="body-cell-head"><span class="body-label">体脂率</span>') + (fat ? '<span class="body-hint">' + K.formatMD(fat.date) + '</span>' : '') + '</div>' +
@@ -178,8 +178,8 @@
       '</section>';
     var sum = K.summary();
     var body = heroHtml(sum);
-    if (!K.state.records.length) body += guideHtml();
-    else body += bodySnapshotHtml() + previewHtml() + recentHtml();
+    if (!sum.latest) body += guideHtml();
+    else body += bodySnapshotHtml();
     K.$('#screen-today').innerHTML = top + intro + body + K.footerHtml(K.t('每天一点点，就很好'));
   };
 })();
