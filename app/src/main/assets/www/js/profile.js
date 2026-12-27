@@ -106,7 +106,7 @@
       records: K.state.records.map(function (r) {
         var bmi = K.bmiInfo(r.weight, height);
         return {
-          id: r.id, date: r.date, weight: r.weight, time: K.recordTime(r),
+          id: r.id, date: r.date, weight: r.weight, time: K.recordHasTime(r) ? r.time : null,
           bodyFat: r.bodyFat == null ? null : r.bodyFat,
           bmi: bmi ? bmi.value : null,
           slot: r.slot, tags: r.tags.slice(), note: r.note
@@ -134,7 +134,7 @@
       var raw = payload.records[i];
       if (!raw || typeof raw !== 'object') return { error: K.t('第 ') + (i + 1) + K.t(' 条记录格式不正确。') };
       if (raw.slot != null && !K.SLOT_LABELS[raw.slot]) return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的称重时段无效。') };
-      if (raw.time !== undefined && raw.time !== null && !K.isValidTime(raw.time)) return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的称重时间无效。') };
+      if (raw.time !== undefined && raw.time !== null && raw.time !== '' && !K.isValidTime(raw.time)) return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的称重时间无效。') };
       if (raw.bodyFat !== undefined && raw.bodyFat !== null) {
         if (typeof raw.bodyFat !== 'number' || !isFinite(raw.bodyFat) || raw.bodyFat < 3 || raw.bodyFat > 75) {
           return { error: K.t('第 ') + (i + 1) + K.t(' 条记录的体脂率无效。') };

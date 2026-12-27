@@ -210,6 +210,8 @@
   K.weekdayFull = function (index) { return K.LANG === 'en' ? K.WEEKDAY_FULL_EN[index] : K.WEEKDAY_FULL[index]; };
   K.formatMonthTitle = function (year, monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] + ' ' + year : year + '年' + (monthIndex + 1) + '月'; };
   K.monthLogTitle = function (monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] + ' log' : (monthIndex + 1) + '月记录'; };
+  K.monthName = function (monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] : (monthIndex + 1) + '月'; };
+  K.formatDateLong = function (s) { var d = K.parseYmd(s); return K.LANG === 'en' ? K.MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
   K.weekdayShort = function (s) { var day = K.parseYmd(s).getDay(); return K.LANG === 'en' ? K.WEEKDAY_SHORT_EN[day] : K.WEEKDAY_SHORT[day]; };
   K.slotLabel = function (slot) { return K.t(K.SLOT_LABELS[slot] || K.SLOT_LABELS.morning); };
   K.themeName = function (theme) { return K.t(theme.name); };
@@ -236,7 +238,10 @@
     return hour < 10 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
   };
   K.nowTime = function () { var d = new Date(); return K.pad2(d.getHours()) + ':' + K.pad2(d.getMinutes()); };
-  K.recordTime = function (record) { return K.isValidTime(record && record.time) ? record.time : K.timeForSlot(record ? record.slot : 'morning'); };
+  K.recordHasTime = function (record) { return Boolean(record) && K.isValidTime(record.time); };
+  K.recordTime = function (record) { return K.recordHasTime(record) ? record.time : ''; };
+  K.recordTimeText = function (record) { return K.recordHasTime(record) ? record.time : K.t('时间未记'); };
+  K.recordWhenText = function (record) { return K.recordHasTime(record) ? record.time + ' · ' + K.slotLabel(record.slot) : K.t('时间未记'); };
   K.seedTime = function (slot, index) {
     var base = slot === 'morning' ? 7 * 60 + 10 : slot === 'afternoon' ? 13 * 60 + 15 : 21 * 60 + 5;
     var step = slot === 'morning' ? 7 : slot === 'afternoon' ? 11 : 13;
@@ -269,8 +274,16 @@
       }
     }
     var legacySlot = K.SLOT_LABELS[raw.slot] ? raw.slot : 'morning';
-    var time = K.isValidTime(raw.time) ? raw.time : K.timeForSlot(legacySlot);
-    var slot = K.slotForTime(time);
+    var time = null, slot = null;
+    if (K.isValidTime(raw.time)) {
+      time = raw.time;
+      slot = K.slotForTime(time);
+    } else if (raw.time !== null && raw.time !== '') {
+      // Old schema-1 backups had no time field: keep the legacy slot fallback.
+      // An explicit null/empty time means the user chose not to record a time.
+      time = K.timeForSlot(legacySlot);
+      slot = K.slotForTime(time);
+    }
     var tags = Array.isArray(raw.tags) ? raw.tags.filter(function (t) { return typeof t === 'string' && K.TAGS.indexOf(t) !== -1; }).slice(0, 5) : [];
     var note = typeof raw.note === 'string' ? raw.note.slice(0, 60) : '';
     var id = typeof raw.id === 'string' && raw.id.length >= 1 && raw.id.length <= 80 ? raw.id : K.makeId();
@@ -340,27 +353,73 @@
     return { schema: 2, records: K.createSeedRecords(), profile: { goal: K.DEFAULT_PROFILE.goal, height: K.DEFAULT_PROFILE.height }, appearance: { themeId: 'cream' }, sample: true, setupDone: true, language: 'zh' };
   };
 
+  K.encodeStoredState = function (state) {
+    var records = state.records.map(function (r) {
+      var mask = 0;
+      for (var i = 0; i < K.TAGS.length; i++) {
+        if (r.tags && r.tags.indexOf(K.TAGS[i]) !== -1) mask |= (1 << i);
+      }
+      var row = [r.id, r.date, r.weight, r.bodyFat == null ? 0 : r.bodyFat, K.recordHasTime(r) ? r.time : '', mask];
+      if (r.note) row.push(r.note);
+      return row;
+    });
+    return JSON.stringify({
+      v: 2, r: records, p: [state.profile.goal, state.profile.height],
+      t: state.appearance.themeId, s: state.sample ? 1 : 0,
+      d: state.setupDone ? 1 : 0, l: state.language === 'en' ? 'en' : 'zh'
+    });
+  };
+  K.decodeStoredState = function (payload) {
+    if (!payload || payload.v !== 2 || !Array.isArray(payload.r)) return null;
+    var records = payload.r.map(function (row) {
+      if (!Array.isArray(row) || row.length < 6) return null;
+      var time = K.isValidTime(row[4]) ? row[4] : null;
+      var mask = Number(row[5]) || 0;
+      var tags = [];
+      for (var i = 0; i < K.TAGS.length; i++) {
+        if (mask & (1 << i)) tags.push(K.TAGS[i]);
+      }
+      return {
+        id: row[0], date: row[1], weight: row[2],
+        bodyFat: row[3] ? row[3] : null,
+        time: time, slot: time ? K.slotForTime(time) : null,
+        tags: tags, note: typeof row[6] === 'string' ? row[6] : ''
+      };
+    }).filter(Boolean);
+    return {
+      schema: 2, records: records,
+      profile: { goal: payload.p ? payload.p[0] : null, height: payload.p ? payload.p[1] : null },
+      appearance: { themeId: payload.t }, sample: Boolean(payload.s),
+      setupDone: Boolean(payload.d), language: payload.l === 'en' ? 'en' : 'zh'
+    };
+  };
   K.loadState = function () {
     try {
       var raw = window.localStorage.getItem(K.STORE_KEY);
       if (raw) {
-        var normalized = K.normalizeState(JSON.parse(raw));
+        var parsed = JSON.parse(raw);
+        var source = parsed && parsed.v === 2 ? K.decodeStoredState(parsed) : parsed;
+        var normalized = source ? K.normalizeState(source) : null;
         // Pristine demo data from before body-fat/time existed is upgraded in place.
         // Any user edit sets sample=false, so personal records are never rewritten.
         var legacySample = normalized && normalized.sample && normalized.records.some(function (r) { return r.bodyFat == null; });
         // The clean build treats untouched demo records (same package storage) as
         // sample data and discards them, so installing it over a demo starts blank.
         var demoInClean = K.IS_CLEAN && normalized && normalized.sample;
-        if (normalized && !legacySample && !demoInClean) return normalized;
+        if (normalized && !legacySample && !demoInClean) {
+          var compact = K.encodeStoredState(normalized);
+          if (compact !== raw) { try { window.localStorage.setItem(K.STORE_KEY, compact); } catch (error) {} }
+          return normalized;
+        }
       }
     } catch (error) { /* First run or storage disabled: fall through to the build's initial state. */ }
     var fresh = K.createDefaultState();
-    try { window.localStorage.setItem(K.STORE_KEY, JSON.stringify(fresh)); } catch (error) {}
+    try { window.localStorage.setItem(K.STORE_KEY, K.encodeStoredState(fresh)); } catch (error) {}
     return fresh;
   };
 
   K.persist = function () {
-    try { window.localStorage.setItem(K.STORE_KEY, JSON.stringify(K.state)); } catch (error) { console.warn('KiloDiary: could not persist to localStorage', error); }
+    try { window.localStorage.setItem(K.STORE_KEY, K.encodeStoredState(K.state)); } catch (error) { console.warn('KiloDiary: could not persist to localStorage', error); }
   };
 
   K.state = K.loadState();
@@ -883,12 +942,12 @@
     var fatChip = record.bodyFat != null ? K.t('<span class="record-fat">体脂 ') + K.formatWeight(record.bodyFat) + '%</span>' : '';
     var d = K.parseYmd(record.date);
     var note = record.note ? '<span class="record-note">' + K.esc(K.t(record.note)) + '</span>' : '';
-    var aria = K.formatCn(record.date) + K.t('，') + K.recordTime(record) + ' ' + K.slotLabel(record.slot) + K.t('，') + K.formatWeight(record.weight) + K.t(' 公斤') + (record.bodyFat != null ? K.t('，体脂率 ') + K.formatWeight(record.bodyFat) + '%' : '') + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(1) + K.t(' 公斤'))) + K.t('，点击编辑');
+    var aria = K.formatCn(record.date) + K.t('，') + K.recordWhenText(record) + K.t('，') + K.formatWeight(record.weight) + K.t(' 公斤') + (record.bodyFat != null ? K.t('，体脂率 ') + K.formatWeight(record.bodyFat) + '%' : '') + (delta == null ? '' : K.t('，较上次') + (delta === 0 ? K.t('持平') : (delta < 0 ? K.t('下降 ') : K.t('上升 ')) + Math.abs(delta).toFixed(1) + K.t(' 公斤'))) + K.t('，点击编辑');
     return '' +
       '<button type="button" class="record-row" data-action="open-record" data-record-id="' + K.esc(record.id) + '" aria-label="' + K.esc(aria) + '">' +
         '<span class="record-date"><strong>' + d.getDate() + '</strong><small>' + K.weekdayShort(record.date) + '</small></span>' +
         '<span class="record-body">' +
-          '<span class="record-meta"><span class="record-slot">' + K.recordTime(record) + ' · ' + K.slotLabel(record.slot) + '</span>' + fatChip + tags + '</span>' +
+          '<span class="record-meta"><span class="record-slot' + (K.recordHasTime(record) ? '' : ' is-unknown') + '">' + K.esc(K.recordWhenText(record)) + '</span>' + fatChip + tags + '</span>' +
           note +
         '</span>' +
         '<span class="record-weight"><strong>' + K.formatWeight(record.weight) + '<small>kg</small></strong><span class="row-delta ' + deltaClass + '">' + deltaText + '</span></span>' +

@@ -90,24 +90,50 @@
 
       <div class="form-group">
         <div class="label-row">
-          <label for="dateInput" class="form-label">日期</label>
+          <span class="form-label" id="dateLabel">日期</span>
           <div class="quick-dates" role="group" aria-label="快速选择日期">
             <button type="button" class="quick-date" data-action="quick-date" data-quick="0">今天</button>
             <button type="button" class="quick-date" data-action="quick-date" data-quick="1">昨天</button>
             <button type="button" class="quick-date" data-action="quick-date" data-quick="2">前天</button>
           </div>
         </div>
-        <input id="dateInput" name="date" type="date" class="control" required>
+        <input id="dateInput" name="date" type="hidden" value="">
+        <button type="button" id="dateTrigger" class="date-trigger" data-action="toggle-date-picker" aria-expanded="false" aria-controls="datePicker">
+          <span class="date-trigger-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01"/></svg></span>
+          <span class="date-trigger-copy"><span class="date-trigger-main" id="dateTriggerMain">选择日期</span><span class="date-trigger-sub" id="dateTriggerSub"></span></span>
+          <span class="date-trigger-edit">更改</span>
+        </button>
+        <div id="datePicker" class="date-picker" role="group" aria-labelledby="datePickerTitle" hidden>
+          <p id="datePickerTitle" class="sr-only">选择日期</p>
+          <div class="date-picker-head">
+            <button type="button" class="date-picker-nav" data-action="date-picker-prev" aria-label="上个月"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+            <div class="date-picker-selects">
+              <select id="datePickerYear" class="date-picker-select" aria-label="年份"></select>
+              <select id="datePickerMonth" class="date-picker-select" aria-label="月份"></select>
+            </div>
+            <button type="button" class="date-picker-nav" data-action="date-picker-next" aria-label="下个月"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+          </div>
+          <div class="weekdays date-picker-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div id="datePickerGrid" class="date-picker-grid"></div>
+          <div class="date-picker-foot">
+            <button type="button" class="date-picker-today" data-action="date-picker-today">回到今天</button>
+            <button type="button" class="date-picker-cancel" data-action="close-date-picker">取消</button>
+          </div>
+        </div>
         <p id="dateHint" class="field-hint is-warning" hidden></p>
       </div>
 
       <div class="form-group">
         <div class="label-row">
-          <label for="timeInput" class="form-label">称重时间 <small>小时 : 分钟</small></label>
-          <span class="time-period-badge" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="timePeriodLabel">晨起</span></span>
+          <label for="timeInput" class="form-label">称重时间 <small>可选</small></label>
+          <span class="time-period-badge" id="timePeriodBadge" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="timePeriodLabel">晨起</span></span>
         </div>
-        <input id="timeInput" name="time" type="time" class="control" step="60" required>
-        <p class="field-hint">精确到分钟；「晨起 / 日间 / 睡前」会按时间自动归类。</p>
+        <input id="timeInput" name="time" type="time" class="control" step="60">
+        <div class="time-options-row">
+          <p class="field-hint">精确到分钟；「晨起 / 日间 / 睡前」会按时间自动归类。不知道具体时间可以留空。</p>
+          <button type="button" class="time-unknown-toggle" id="timeUnknownToggle" data-action="toggle-unknown-time" aria-pressed="false">不知道具体时间</button>
+        </div>
+        <p class="field-hint time-unknown-hint" id="timeUnknownHint" hidden>只记录日期，不显示具体时刻；之后仍可补填。</p>
       </div>
 
       <div class="form-group">

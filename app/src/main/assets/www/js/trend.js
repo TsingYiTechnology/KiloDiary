@@ -16,8 +16,8 @@
   function trendAria(model, selected) {
     if (!selected) return K.t('体重趋势图，') + K.t(model.spec.label) + K.t('，暂无记录。');
     return K.t('体重趋势图，') + K.t(model.spec.label) + K.t('，共 ') + model.points.length + K.t(' 条记录。当前：') +
-      K.formatCn(selected.date, false) + ' ' + (selected.time || '') + K.t('，') + K.formatWeight(selected.weight) + K.t(' 公斤，') +
-      K.slotLabel(selected.slot) + K.t('。使用左右方向键可切换记录。');
+      K.formatCn(selected.date, false) + K.t('，') + K.recordWhenText(selected) + K.t('，') + K.formatWeight(selected.weight) + K.t(' 公斤') +
+      K.t('。使用左右方向键可切换记录。');
   }
   K.trendAria = trendAria;
 
@@ -56,7 +56,7 @@
       var tw = K.$('#trendTipWeight');
       var tm = K.$('#trendTipMeta');
       if (tw) tw.textContent = K.formatWeight(target.weight);
-      if (tm) tm.textContent = K.formatCn(target.date, false) + ' ' + (target.time || '') + ' · ' + K.slotLabel(target.slot);
+      if (tm) tm.textContent = K.formatCn(target.date, false) + (K.recordHasTime(target) ? ' ' : ' · ') + K.recordWhenText(target);
     }
     wrap.setAttribute('data-selected-id', id);
     wrap.setAttribute('aria-label', trendAria(model, target));

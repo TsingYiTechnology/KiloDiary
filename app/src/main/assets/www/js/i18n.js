@@ -382,7 +382,19 @@
       "备份的语言设置无效。": "The backup's language setting is invalid.",
       "English": "English",
       "源代码": "Source code",
-      "在浏览器中打开 KiloDiary 的 GitHub 仓库": "Open the KiloDiary GitHub repository in your browser"
+      "在浏览器中打开 KiloDiary 的 GitHub 仓库": "Open the KiloDiary GitHub repository in your browser",
+      "更改": "Change",
+      "选择日期": "Choose date",
+      "年份": "Year",
+      "月份": "Month",
+      "回到今天": "Back to today",
+      "不知道具体时间": "Time unknown",
+      "只记录日期，不显示具体时刻；之后仍可补填。": "Only the date is saved; no clock time is shown. You can add it later.",
+      "精确到分钟；「晨起 / 日间 / 睡前」会按时间自动归类。不知道具体时间可以留空。": "Precise to the minute. Morning / Daytime / Evening is derived from the time. Leave it blank if you don't know the exact time.",
+      "请选择称重时间，或点选「不知道具体时间」。": "Choose a weigh-in time, or tap “Time unknown”.",
+      "时间未记": "Time not recorded",
+      "上个月": "Previous month",
+      "下个月": "Next month"
     }
   };
 })();

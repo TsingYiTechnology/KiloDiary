@@ -2,9 +2,48 @@
   'use strict';
   var K = window.Kilo;
 
+  function isTimeUnknown() {
+    var toggle = K.$('#timeUnknownToggle');
+    return !!toggle && toggle.getAttribute('aria-pressed') === 'true';
+  }
+
   function showTimePeriod(time) {
     var label = K.$('#timePeriodLabel');
-    if (label) label.textContent = K.slotLabel(K.slotForTime(time));
+    var badge = K.$('#timePeriodBadge');
+    if (!label) return;
+    if (isTimeUnknown() || !K.isValidTime(time)) {
+      label.textContent = K.t('时间未记');
+      if (badge) badge.classList.add('is-unknown');
+    } else {
+      label.textContent = K.slotLabel(K.slotForTime(time));
+      if (badge) badge.classList.remove('is-unknown');
+    }
+  }
+
+  function setTimeUnknown(on) {
+    var toggle = K.$('#timeUnknownToggle');
+    var input = K.$('#timeInput');
+    var hint = K.$('#timeUnknownHint');
+    if (!toggle || !input) return;
+    if (on) {
+      if (toggle.getAttribute('aria-pressed') !== 'true') {
+        toggle.setAttribute('data-restore', input.value || (K.$('#dateInput').value === K.todayKey() ? K.nowTime() : '07:30'));
+      }
+      toggle.setAttribute('aria-pressed', 'true');
+      toggle.classList.add('is-active');
+      input.value = '';
+      input.disabled = true;
+      if (hint) hint.hidden = false;
+    } else {
+      var restore = toggle.getAttribute('data-restore') || (K.$('#dateInput').value === K.todayKey() ? K.nowTime() : '07:30');
+      toggle.setAttribute('aria-pressed', 'false');
+      toggle.classList.remove('is-active');
+      toggle.removeAttribute('data-restore');
+      input.disabled = false;
+      input.value = restore;
+      if (hint) hint.hidden = true;
+    }
+    showTimePeriod(input.value);
   }
 
   function showRecordError(message) {
@@ -39,6 +78,11 @@
     var editingId = hiddenId.value || null;
     var adding = !editingId;
 
+    var triggerMain = K.$('#dateTriggerMain');
+    var triggerSub = K.$('#dateTriggerSub');
+    if (triggerMain) triggerMain.textContent = date ? K.formatDateLong(date) : K.t('选择日期');
+    if (triggerSub) triggerSub.textContent = date ? K.weekdayFull(K.parseYmd(date).getDay()) : '';
+
     if (title) title.textContent = adding ? (date === today ? K.t('记录体重') : (date ? K.t('补记 ') + K.formatCn(date, false) : K.t('记录体重'))) : K.t('编辑记录');
     if (eyebrow) eyebrow.textContent = adding ? (date === today ? 'DAILY LOG' : 'BACKFILL') : 'EDIT LOG';
     if (saveBtn) saveBtn.textContent = adding ? (date === today ? K.t('保存记录') : K.t('保存补记')) : K.t('保存修改');
@@ -67,6 +111,105 @@
     }
   };
 
+  var pickerView = { year: 0, month: 0 };
+  var DATE_MIN_YEAR = 1900;
+
+  function syncDatePickerView(date) {
+    var d = K.parseYmd(date || K.todayKey());
+    pickerView.year = d.getFullYear();
+    pickerView.month = d.getMonth();
+  }
+
+  function syncDatePickerControls() {
+    var yearSel = K.$('#datePickerYear');
+    var monthSel = K.$('#datePickerMonth');
+    if (!yearSel || !monthSel) return;
+    var now = new Date();
+    var options = '';
+    for (var y = now.getFullYear(); y >= DATE_MIN_YEAR; y--) options += '<option value="' + y + '">' + y + '</option>';
+    yearSel.innerHTML = options;
+    options = '';
+    for (var m = 0; m < 12; m++) options += '<option value="' + m + '">' + K.esc(K.monthName(m)) + '</option>';
+    monthSel.innerHTML = options;
+    yearSel.value = String(pickerView.year);
+    monthSel.value = String(pickerView.month);
+    var next = K.$('.date-picker [data-action="date-picker-next"]');
+    if (next) next.disabled = pickerView.year >= now.getFullYear() && pickerView.month >= now.getMonth();
+    var prev = K.$('.date-picker [data-action="date-picker-prev"]');
+    if (prev) prev.disabled = pickerView.year <= DATE_MIN_YEAR && pickerView.month === 0;
+  }
+
+  function renderDatePickerGrid() {
+    var grid = K.$('#datePickerGrid');
+    if (!grid) return;
+    var y = pickerView.year, m = pickerView.month;
+    var today = K.todayKey();
+    var selected = K.$('#dateInput').value;
+    var first = new Date(y, m, 1, 12);
+    var offset = (first.getDay() + 6) % 7;
+    var total = new Date(y, m + 1, 0).getDate();
+    var cells = '';
+    for (var i = 0; i < offset; i++) cells += '<span class="dp-day is-empty" aria-hidden="true"></span>';
+    for (var d = 1; d <= total; d++) {
+      var date = y + '-' + K.pad2(m + 1) + '-' + K.pad2(d);
+      if (date > today) {
+        cells += '<span class="dp-day is-future" aria-hidden="true"><span>' + d + '</span></span>';
+        continue;
+      }
+      var cls = 'dp-day' + (date === today ? ' is-today' : '') + (date === selected ? ' is-selected' : '') + (K.findByDate(date) ? ' has-record' : '');
+      cells += '<button type="button" class="' + cls + '" data-action="date-picker-day" data-date="' + date + '" aria-label="' + K.esc(K.formatDateLong(date)) + '"' + (date === selected ? ' aria-current="date"' : '') + '><span>' + d + '</span></button>';
+    }
+    var trail = (7 - ((offset + total) % 7)) % 7;
+    for (var j = 0; j < trail; j++) cells += '<span class="dp-day is-empty" aria-hidden="true"></span>';
+    grid.innerHTML = cells;
+  }
+
+  function moveDatePicker(delta) {
+    var m = pickerView.month + delta, y = pickerView.year;
+    if (m < 0) { m = 11; y -= 1; } else if (m > 11) { m = 0; y += 1; }
+    var now = new Date();
+    if (y < DATE_MIN_YEAR || y > now.getFullYear() || (y === now.getFullYear() && m > now.getMonth())) return;
+    pickerView.year = y; pickerView.month = m;
+    syncDatePickerControls();
+    renderDatePickerGrid();
+  }
+
+  K.openDatePicker = function () {
+    var input = K.$('#dateInput');
+    if (!input) return;
+    syncDatePickerView(input.value || K.todayKey());
+    syncDatePickerControls();
+    renderDatePickerGrid();
+    var picker = K.$('#datePicker');
+    if (!picker) return;
+    picker.hidden = false;
+    K.ui.datePickerOpen = true;
+    var trigger = K.$('#dateTrigger');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    var selected = K.$('#datePickerGrid .is-selected');
+    if (selected) { try { selected.focus({ preventScroll: true }); } catch (error) { selected.focus(); } }
+  };
+
+  K.closeDatePicker = function (returnFocus) {
+    var picker = K.$('#datePicker');
+    if (!picker) return;
+    picker.hidden = true;
+    K.ui.datePickerOpen = false;
+    var trigger = K.$('#dateTrigger');
+    if (trigger) {
+      trigger.setAttribute('aria-expanded', 'false');
+      if (returnFocus === true) { try { trigger.focus({ preventScroll: true }); } catch (error) { trigger.focus(); } }
+    }
+  };
+
+  function pickDate(date) {
+    if (!date || date > K.todayKey()) return;
+    K.$('#dateInput').value = date;
+    clearRecordError();
+    K.closeDatePicker(true);
+    K.updateRecordFormMeta();
+  }
+
   function fillWeight(value) {
     var input = K.$('#weightInput');
     if (!input) return;
@@ -89,12 +232,28 @@
     var bodyFatInput = K.$('#bodyFatInput');
     if (bodyFatInput) bodyFatInput.value = record && record.bodyFat != null ? K.formatWeight(record.bodyFat) : '';
     var dateInput = K.$('#dateInput');
-    dateInput.max = today;
     dateInput.value = date;
+    if (K.ui.datePickerOpen) K.closeDatePicker(false);
 
     var timeInput = K.$('#timeInput');
-    if (timeInput) timeInput.value = record ? K.recordTime(record) : (date === today ? K.nowTime() : '07:30');
-    showTimePeriod(timeInput ? timeInput.value : '07:30');
+    var unknownToggle = K.$('#timeUnknownToggle');
+    var unknownHint = K.$('#timeUnknownHint');
+    if (timeInput) timeInput.disabled = false;
+    if (unknownHint) unknownHint.hidden = true;
+    if (unknownToggle) {
+      unknownToggle.setAttribute('aria-pressed', 'false');
+      unknownToggle.classList.remove('is-active');
+      unknownToggle.removeAttribute('data-restore');
+    }
+    var defaultTime = date === today ? K.nowTime() : '07:30';
+    if (record && !K.recordHasTime(record)) {
+      if (timeInput) timeInput.value = defaultTime;
+      setTimeUnknown(true);
+    } else {
+      var knownTime = record ? record.time : defaultTime;
+      if (timeInput) timeInput.value = knownTime;
+      showTimePeriod(knownTime);
+    }
 
     var selectedTags = record ? record.tags : [];
     K.$$('.tag-chip', K.$('#recordForm')).forEach(function (btn) {
@@ -125,6 +284,7 @@
 
   K.closeRecordSheet = function (restoreFocus) {
     if (!K.ui.recordOpen) return;
+    if (K.ui.datePickerOpen) K.closeDatePicker(false);
     K.ui.recordOpen = false;
     K.ui.editingId = null;
     K.syncModalState();
@@ -151,8 +311,22 @@
     var offset = Number(el.getAttribute('data-quick') || 0);
     var input = K.$('#dateInput');
     input.value = K.addDays(K.todayKey(), -offset);
+    if (K.ui.datePickerOpen) K.closeDatePicker(false);
     clearRecordError();
     K.updateRecordFormMeta();
+  };
+
+  K.ui.actions['toggle-date-picker'] = function () {
+    if (K.ui.datePickerOpen) K.closeDatePicker(true); else K.openDatePicker();
+  };
+  K.ui.actions['close-date-picker'] = function () { K.closeDatePicker(true); };
+  K.ui.actions['date-picker-prev'] = function () { moveDatePicker(-1); };
+  K.ui.actions['date-picker-next'] = function () { moveDatePicker(1); };
+  K.ui.actions['date-picker-day'] = function (el) { pickDate(el.getAttribute('data-date')); };
+  K.ui.actions['date-picker-today'] = function () { pickDate(K.todayKey()); };
+  K.ui.actions['toggle-unknown-time'] = function (el) {
+    setTimeUnknown(el.getAttribute('aria-pressed') !== 'true');
+    clearRecordError();
   };
 
   K.ui.actions['toggle-tag'] = function (el) {
@@ -195,7 +369,7 @@
   function deleteRecordWithUndo(id) {
     var rec = K.findById(id);
     if (!rec) return;
-    var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, bodyFat: rec.bodyFat, time: K.recordTime(rec), slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
+    var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, bodyFat: rec.bodyFat, time: rec.time, slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
     var index = K.indexOfId(id);
     K.state.records.splice(index, 1);
     K.state.sample = false;
@@ -256,30 +430,35 @@
     var today = K.todayKey();
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(K.parseYmd(date).getTime()) || K.toYmd(K.parseYmd(date)) !== date) {
       showRecordError(K.t('请选择一个有效的日期。'));
-      dateInput.focus();
+      K.$('#dateTrigger').focus();
       return;
     }
     if (date > today) {
       showRecordError(K.t('还不能记录未来的日期，请选择今天或更早的一天。'));
-      dateInput.focus();
+      K.$('#dateTrigger').focus();
       return;
     }
 
     var other = K.findByDateExcluding(date, editingId);
     if (editingId && other) {
       showRecordError(K.t('该日期已有记录。请先处理原有记录，再更改日期。'));
-      dateInput.focus();
+      K.$('#dateTrigger').focus();
       return;
     }
 
     var timeInput = K.$('#timeInput');
-    var time = timeInput ? timeInput.value : '';
-    if (!K.isValidTime(time)) {
-      showRecordError(K.t('请选择称重时间，格式为小时 : 分钟。'));
-      if (timeInput) timeInput.focus();
-      return;
+    var unknownTime = isTimeUnknown();
+    var time = null;
+    var slot = null;
+    if (!unknownTime) {
+      time = timeInput ? timeInput.value : '';
+      if (!K.isValidTime(time)) {
+        showRecordError(K.t('请选择称重时间，或点选「不知道具体时间」。'));
+        if (timeInput) timeInput.focus();
+        return;
+      }
+      slot = K.slotForTime(time);
     }
-    var slot = K.slotForTime(time);
     var tags = K.$$('.tag-chip.is-selected', K.$('#recordForm')).map(function (btn) { return btn.getAttribute('data-tag'); });
     var note = K.$('#noteInput').value.trim().slice(0, 60);
     var message;
@@ -325,5 +504,31 @@
     });
     var timeInit = K.$('#timeInput');
     if (timeInit) timeInit.addEventListener('input', function () { showTimePeriod(this.value); clearRecordError(); });
+    var yearSel = K.$('#datePickerYear');
+    var monthSel = K.$('#datePickerMonth');
+    function syncPickerFromSelects() {
+      var y = Number(yearSel.value), m = Number(monthSel.value);
+      if (!isFinite(y) || !isFinite(m)) return;
+      var now = new Date();
+      if (y > now.getFullYear()) y = now.getFullYear();
+      if (y === now.getFullYear() && m > now.getMonth()) m = now.getMonth();
+      pickerView.year = y; pickerView.month = m;
+      syncDatePickerControls();
+      renderDatePickerGrid();
+    }
+    if (yearSel) yearSel.addEventListener('change', syncPickerFromSelects);
+    if (monthSel) monthSel.addEventListener('change', syncPickerFromSelects);
+    document.addEventListener('click', function (event) {
+      if (!K.ui.datePickerOpen) return;
+      var picker = K.$('#datePicker'), trigger = K.$('#dateTrigger');
+      if (picker && !picker.contains(event.target) && trigger && !trigger.contains(event.target)) K.closeDatePicker(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && K.ui.datePickerOpen && typeof K.closeDatePicker === 'function') {
+        event.preventDefault();
+        event.stopPropagation();
+        K.closeDatePicker(true);
+      }
+    }, true);
   });
 })();

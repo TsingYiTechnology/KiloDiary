@@ -21,7 +21,7 @@
 
     var latest = sum.latest;
     var todayRec = sum.todayRecord;
-    var status = todayRec ? K.t('今天已记录 · ') + K.recordTime(todayRec) : K.t('今天还未记录');
+    var status = todayRec ? K.t('今天已记录 · ') + K.recordTimeText(todayRec) : K.t('今天还未记录');
     var cta = todayRec ? K.t('更新今日记录') : K.t('记录今日体重');
 
     var deltaBlock;
