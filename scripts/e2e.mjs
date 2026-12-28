@@ -226,8 +226,8 @@ check((await count('.topbar [data-tab="profile"]')) === 0, 'topbar no longer has
 check((await count('.tab[data-tab="profile"]')) === 1, 'bottom navigation still reaches Profile');
 check((await text('.hero-number')) === '62.40', 'hero weight is 62.40 kg');
 check((await text('.hero-status')).includes('今天还未记录'), 'hero shows not-yet-logged state');
-check((await text('.hero-cta')).includes('记录今日体重'), 'hero offers log-today CTA');
-check((await text('.hero-progress-labels')).includes('已向目标前进 3.00 kg'), 'goal progress copy shows 3.0 kg toward goal');
+check((await text('.hero-cta')).includes('记录今日身体数据'), 'hero offers log-today body-data CTA');
+check(!(await text('.hero-progress-labels')).includes('已向目标前进') && (await count('.hero-progress-labels span')) === 1, 'goal progress copy no longer shows the moved-toward-goal wording');
 check((await text('.hero-progress-labels')).includes('还差 4.40 kg'), 'goal progress copy shows 4.4 kg remaining');
 check((await ev(() => document.querySelector('.progress-track').getAttribute('aria-valuenow'))) === '41', 'goal progress is 41%');
 check((await count('.tab')) === 4, 'four bottom tabs are present');
@@ -247,12 +247,12 @@ await click('.hero-cta');
 await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open'));
 await sleep(260);
 check(await ev(() => document.activeElement && document.activeElement.id === 'weightInput'), 'weight input receives focus when sheet opens');
-check((await ev(() => document.querySelector('#weightInput').value)) === '62.40', 'new record prefills last known weight');
+check((await ev(() => document.querySelector('#weightInput').value)) === '', 'new record leaves weight blank like every other optional metric');
 check((await ev(() => document.querySelector('#dateInput').value)) === today, 'new record defaults to today');
 check(await ev(() => /^([01]\d|2[0-3]):[0-5]\d$/.test(document.querySelector('#timeInput').value)), 'new record starts with a valid hour:minute weigh time');
 check((await text('#timePeriodLabel')) === (await ev(() => window.Kilo.SLOT_LABELS[window.Kilo.slotForTime(document.querySelector('#timeInput').value)])), 'time badge matches the entered hour');
 check((await ev(() => document.querySelector('#bodyFatInput').value)) === '', 'new record leaves optional body fat blank');
-check((await text('#recordSheetTitle')) === '记录体重', 'record sheet title is 记录体重');
+check((await text('#recordSheetTitle')) === '记录身体数据', 'record sheet title is neutral 记录身体数据');
 check(await ev(() => document.querySelector('#deleteRecordBtn').hidden === true), 'delete action is hidden for a new record');
 await screenshot('05-record-sheet.png');
 
@@ -468,8 +468,9 @@ await checkNoOverflow('profile');
 await screenshot('04-profile.png');
 
 /* Theme picker: apply, verify, persist across reload */
-check((await count('.theme-option')) === 4, 'Profile offers four color themes');
+check((await count('.theme-option')) === 10, 'Profile offers nine preset color themes plus one custom slot');
 check((await text('#currentThemeName')) === '奶油青柠', 'Profile labels the default theme 奶油青柠');
+check((await count('.theme-option[data-theme-id="matcha"]')) === 1 && (await count('.theme-option[data-theme-id="custom"]')) === 1, 'new preset themes and the custom slot are rendered');
 check(await ev(() => document.querySelector('.theme-option.is-active')?.getAttribute('data-theme-id') === 'cream' && document.querySelector('.theme-option[data-theme-id="cream"]').getAttribute('aria-pressed') === 'true'), 'cream option is active and aria-pressed');
 check(await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--lime').trim() === '#D7F77E'), 'default cream/lime palette token is in effect');
 for (const [id, name] of [['peach', '蜜桃乌龙'], ['mist', '雾紫']]) {

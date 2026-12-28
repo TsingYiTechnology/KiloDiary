@@ -105,7 +105,7 @@ check(norm.rec === 62.1235 && norm.goal === 58.9877, 'normalization stores recor
 
 /* ---------- Enter and persist a four-decimal weight through the UI ---------- */
 await click('.hero-cta'); await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open')); await sleep(250);
-check((await ev(() => document.querySelector('#weightInput').value)) === '62.40', 'existing one-decimal weight still pre-fills as an editable two-decimal input without losing its value');
+check((await ev(() => document.querySelector('#weightInput').value)) === '', 'new record starts with a blank weight so all five metrics are treated equally');
 await setInput('#weightInput', '62.1234');
 await setInput('#timeInput', '07:35');
 await ev(() => document.querySelector('#recordForm').requestSubmit());

@@ -258,7 +258,7 @@ check(state.records.find((r) => r.date === today).time === null, 'closing the sh
 await reloadFresh();
 await ev(() => { window.Kilo.state.language = 'en'; window.Kilo.renderAll(); return true; }); await sleep(320);
 await click('.hero-cta'); await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open')); await sleep(250);
-check((await text('#recordSheetTitle')) === 'Log weight' && (await text('.date-trigger-edit')) === 'Change', 'English record sheet labels the new date trigger Change');
+check((await text('#recordSheetTitle')) === 'Log body data' && (await text('.date-trigger-edit')) === 'Change', 'English record sheet labels the new date trigger Change');
 check((await text('#dateTriggerMain')) === await ev((d) => window.Kilo.formatDateLong(d), today) && (await text('#dateTriggerSub')) === await ev((d) => window.Kilo.weekdayFull(window.Kilo.parseYmd(d).getDay()), today), 'English date trigger uses Month day, year and full weekday');
 check((await text('#timeUnknownToggle')) === 'Time unknown', 'Time unknown toggle is localized');
 await click('#dateTrigger'); await sleep(220);

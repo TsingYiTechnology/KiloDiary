@@ -119,7 +119,7 @@ await waitToastGone(); await scrollToSelector('.language-card', -16); await scre
 /* ---------- Today in English ---------- */
 await click('.tab[data-tab="today"]'); await sleep(420);
 check((await text('.hero-label')) === 'Current weight' && (await text('.hero-goal')) === 'Goal 58.00 kg', 'Today hero is in English');
-check((await text('.hero-status')) === 'Not logged today' && (await text('.hero-cta')).includes("Log today's weight"), 'Today status and CTA are in English');
+check((await text('.hero-status')) === 'Not logged today' && (await text('.hero-cta')).includes("Log today's body data"), 'Today status and CTA are in English');
 check((await text('.body-label')) === 'Height' && (await text('.body-cell:nth-child(3) .body-label')) === 'BMI' && (await text('.body-cell:nth-child(4) .body-label')) === 'Body fat', 'body snapshot labels are in English');
 check((await text('.record-row .tag-mini')) === 'Fasting' && (await text('.record-row .record-slot')).includes('Morning'), 'record tags and time periods are localized');
 await checkNoCjk('English Today', '#screen-today');
@@ -128,7 +128,7 @@ await screenshot('09-today-english.png');
 
 /* ---------- Record sheet: validation, tags, time and confirmations in English ---------- */
 await click('.hero-cta'); await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open')); await sleep(300);
-check((await text('#recordSheetTitle')) === 'Log weight', 'record sheet title is Log weight');
+check((await text('#recordSheetTitle')) === 'Log body data', 'record sheet title is Log body data');
 check((await text('.tag-chip[data-tag="空腹"]')) === 'Fasting' && (await ev(() => document.querySelector('.tag-chip[data-tag="空腹"]').getAttribute('data-tag'))) === '空腹', 'tag labels translate while stored data-tag stays stable');
 await setInput('#weightInput', '20'); await ev(() => document.querySelector('#recordForm').requestSubmit()); await sleep(160);
 check((await text('#recordFormError')).includes('30 and 300'), 'weight validation message is English');
@@ -184,7 +184,7 @@ await checkNoCjk('English History tab bar', '.tabbar');
 /* ---------- Profile sheet, confirmations and backup language ---------- */
 await click('.tab[data-tab="profile"]'); await sleep(300);
 await click('[data-action="edit-profile"]'); await waitFor(() => document.querySelector('#profileSheet').classList.contains('is-open')); await sleep(280);
-check((await text('#profileSheetTitle')) === 'Adjust goal & height' && (await text('#profileSubmitBtn')) === 'Save settings', 'profile settings sheet title and submit are English');
+check((await text('#profileSheetTitle')) === 'Adjust goals & body info' && (await text('#profileSubmitBtn')) === 'Save settings', 'profile settings sheet title and submit are English');
 check((await text('#goalPreview')).includes('Target BMI') && (await text('#goalPreview')).includes('away from your current weight'), 'goal preview is natural English');
 check((await text('#profileFieldHint')).startsWith('Height is only used'), 'profile field hint is English');
 await checkNoCjk('open English profile sheet', '#profileSheet');

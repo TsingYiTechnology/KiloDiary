@@ -89,6 +89,7 @@ await reloadFresh(); await sleep(350);
 let base = await getState();
 const todayAtStart = await ev(() => window.Kilo.todayKey());
 check(base.records.length === 37 && !base.records.some((r) => r.date === todayAtStart), 'fresh demo starts with 37 past weight entries and no entry today');
+check(!(await text('#screen-today')).includes('已向目标前进') && await count('.hero-progress-labels span') === 1 && (await text('.hero-progress-labels')).includes('还差'), 'today no longer shows the moved-toward-goal wording and keeps only the remaining-goal label');
 const single = await ev(() => {
   var K = window.Kilo, d = K.todayKey();
   return { w: K.normalizeRecord({ date: d, weight: 60 }).weight, f: K.normalizeRecord({ date: d, bodyFat: 25 }).bodyFat, h: K.normalizeRecord({ date: d, height: 170.5 }).height, wa: K.normalizeRecord({ date: d, waist: 75.5 }).waist, bm: K.normalizeRecord({ date: d, bmiManual: 23.4 }).bmiManual, none: K.normalizeRecord({ date: d, time: '07:35' }) };
@@ -107,15 +108,15 @@ await waitFor(() => !window.Kilo.ui.profileOpen && window.Kilo.state.profile.bir
 check(await ev(() => window.Kilo.state.profile.sex === 'male'), 'birth date and sex are saved in the profile from the settings form');
 await click('.tab[data-tab="trend"]'); await waitFor(() => document.querySelector('#bodyFatEstimateCard')); await sleep(380);
 check((await text('#bodyFatEstimateCard')).includes('BMI 换算法') && (await text('#bodyFatEstimateCard')).includes('腰围法') && (await text('#bodyFatEstimateCard')).includes('腰围瘦身公式'), 'profile complete: trend shows all three estimated body-fat methods');
-check(await count('#metric-height-card .mdot') === 0 && await count('#metric-bmi-card .mdot') > 0, 'height curve starts empty, while BMI can already be computed from weight and profile height');
+check(await count('#metric-height-card .mdot') > 0 && await count('#metric-height-card .mdot[data-manual="1"]') === 0 && await count('#metric-bmi-card .mdot') > 0, 'height uses dynamic estimates from profile height; BMI is computed for the same dates');
 await click('.tab[data-tab="today"]'); await waitFor(() => document.querySelector('#screen-today').classList.contains('is-active'));
 
 /* ---------- Enter a weightless entry today with height, waist, BMI, body fat ---------- */
 const today = await ev(() => window.Kilo.todayKey());
 await click('.hero-cta'); await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open')); await sleep(260);
-check((await ev(() => document.querySelector('#weightInput').value)) === '62.40', 'new record starts with the last weight pre-filled and it can be cleared');
+check((await ev(() => document.querySelector('#weightInput').value)) === '', 'new record no longer pre-fills or privileges weight');
+check((await ev(() => ['#weightInput', '#bodyFatInput', '#recordBmiInput', '#recordHeightInput', '#recordWaistInput'].every((s) => { const el = document.querySelector(s); return !!el && el.closest('.record-metric-field') && el.closest('.record-metric-grid'); }))) && (await count('.record-metric-field')) === 5 && (await count('.weight-field')) === 0 && await count('.record-metric-weight [data-action="weight-up"]') === 1 && await count('.record-metric-weight [data-action="weight-down"]') === 1, 'all five body metrics use the same field level and grid; old hero weight/stepper block is gone');
 check((await ev(() => ['#recordHeightInput', '#recordWaistInput', '#recordBmiInput'].every((s) => !!document.querySelector(s)) && document.querySelector('#recordHeightInput').getAttribute('step') === '0.1')), 'record sheet exposes dedicated height, waist and BMI inputs');
-await setInput('#weightInput', '');
 await setInput('#recordHeightInput', '170.5'); await setInput('#recordWaistInput', '80.5'); await setInput('#recordBmiInput', '24.1'); await setInput('#bodyFatInput', '28.2'); await setInput('#timeInput', '07:35');
 await click('.tag-chip[data-tag="空腹"]');
 await ev(() => document.querySelector('#recordForm').requestSubmit());
@@ -136,9 +137,13 @@ await click('.tab[data-tab="trend"]'); await sleep(760);
 check(await count('#metric-height-card .mdot[data-date="' + today + '"]') === 1 && (await ev((d) => document.querySelector('#metric-height-card .mdot[data-date="' + d + '"]').getAttribute('data-value'), today)) === '170.5', 'height curve contains the new 170.5 cm point');
 check((await ev((d) => document.querySelector('#metric-bmi-card .mdot[data-date="' + d + '"]').getAttribute('data-value'), today)) === '24.1' && await count('#metric-bmi-card .mdot[data-date="' + today + '"][data-manual="1"]') === 1, 'manual BMI becomes the fixed point on the BMI curve instead of the formula value');
 check((await ev((d) => document.querySelector('#metric-waist-card .mdot[data-date="' + d + '"]').getAttribute('data-value'), today)) === '80.5', 'waist curve contains the new 80.5 cm point');
-check((await ev((d) => document.querySelector('#metric-bodyFat-card .mdot[data-date="' + d + '"]').getAttribute('data-value'), today)) === '28.2' && await count('#metric-bodyFat-card .mdot[data-date="' + today + '"][data-manual="1"]') === 1, 'manual body fat becomes the fixed point on the body-fat curve');
-let bfManual = await ev((d) => Array.from(document.querySelectorAll('#bodyFatEstimateCard .mdot[data-date="' + d + '"]')).map((el) => ({ m: el.getAttribute('data-metric'), v: el.getAttribute('data-value'), manual: el.getAttribute('data-manual') })), today);
-check(bfManual.length === 3 && bfManual.every((p) => p.v === '28.2' && p.manual === '1'), 'manual body fat is applied at the same date to all three estimated body-fat curves: ' + JSON.stringify(bfManual));
+check(await count('#metric-bodyFat-card') === 0 && await count('#bodyFatEstimateCard') === 1 && await count('#bodyFatEstimateCard .mline') === 4, 'body-fat input and estimate charts are merged into one card with four visible curves after height/waist are added');
+let bfManual = await ev((d) => Array.from(document.querySelectorAll('#bodyFatEstimateCard .mdot[data-date="' + d + '"]')).map((el) => ({ m: el.getAttribute('data-metric'), v: el.getAttribute('data-value'), manual: el.getAttribute('data-manual'), est: el.getAttribute('data-estimated') })), today);
+check(bfManual.length === 4 && bfManual.find((p) => p.m === 'bf-input').v === '28.2' && bfManual.find((p) => p.m === 'bf-input').manual === '1', 'manual body-fat input remains a separate visible fourth curve at the recorded date');
+check(bfManual.filter((p) => p.m !== 'bf-input').every((p) => !p.manual) && new Set(bfManual.filter((p) => p.m !== 'bf-input').map((p) => p.v)).size === 3, 'three estimated body-fat curves stay distinct after adding a manual body-fat point: ' + JSON.stringify(bfManual));
+check(await count('#metric-waist-card .mdot[data-manual="1"]') === 1 && await count('#metric-waist-card .mdot[data-estimated="1"]') > 0, 'waist entries are interpolated dynamically for dates without a waist measurement');
+const bfMethods = await ev((d) => Object.fromEntries(Array.from(document.querySelectorAll('#bodyFatEstimateCard .mdot[data-date="' + d + '"]')).filter((el) => el.getAttribute('data-metric') !== 'bf-input').map((el) => [el.getAttribute('data-metric'), el.getAttribute('data-value')])), today);
+check(bfMethods['bf-bmi'] === '19.9' && bfMethods['bf-waist'] === '33.6' && bfMethods['bf-waistSlim'] === '15.6', 'three estimate formulas use interpolated weight/height/waist on the recorded date: ' + JSON.stringify(bfMethods));
 
 /* ---------- With no manual body fat the three formulas are distinct; manual BMI still feeds the BMI method ---------- */
 rec = rec;
@@ -153,9 +158,10 @@ check((await text('.hero-number')) === '65.00', 'adding weight to the same entry
 const formulas = await ev((id) => { var K = window.Kilo, r = K.findById(id); return { age: K.ageAt(r.date), bmi: K.bmiForRecord(r), bf: K.estimateBodyFat(r, 'bmi'), waist: K.estimateBodyFat(r, 'waist'), slim: K.estimateBodyFat(r, 'waistSlim') }; }, rec.id);
 check(formulas.age === 31 && formulas.bmi === 24.1, 'age is derived from birth date at the measurement date and manual BMI still wins: ' + JSON.stringify(formulas));
 check(formulas.bf === 19.9 && formulas.waist === 33.6 && formulas.slim === 14.6, 'three formulas give distinct expected values: BMI 19.9, waist 33.6, waist trim 14.6 (' + JSON.stringify(formulas) + ')');
-let bfCalc = await ev((d) => Array.from(document.querySelectorAll('#bodyFatEstimateCard .mdot[data-date="' + d + '"]')).map((el) => ({ m: el.getAttribute('data-metric'), v: el.getAttribute('data-value'), manual: el.getAttribute('data-manual') })), today);
+let bfCalc = await ev((d) => Array.from(document.querySelectorAll('#bodyFatEstimateCard .mdot[data-date="' + d + '"]')).filter((el) => el.getAttribute('data-metric') !== 'bf-input').map((el) => ({ m: el.getAttribute('data-metric'), v: el.getAttribute('data-value'), manual: el.getAttribute('data-manual') })), today);
 check(bfCalc.length === 3 && bfCalc.every((p) => p.manual === null), 'after clearing body fat, the three estimate curves use calculated (non-manual) points');
 check(bfCalc.find((p) => p.m === 'bf-bmi').v === '19.9' && bfCalc.find((p) => p.m === 'bf-waist').v === '33.6' && bfCalc.find((p) => p.m === 'bf-waistSlim').v === '14.6', 'all three calculated body-fat curves are drawn at the measurement date: ' + JSON.stringify(bfCalc));
+check(await count('#bodyFatEstimateCard .mdot[data-date="' + today + '"][data-metric="bf-input"][data-manual]') === 0 && await count('#bodyFatEstimateCard .mdot[data-date="' + today + '"][data-metric="bf-input"][data-estimated="1"]') === 1, 'after clearing the manual value, the input curve itself also uses a dynamic estimate for that date');
 
 /* ---------- Clear manual BMI -> BMI falls back to weight / height^2 ---------- */
 await ev((id) => { window.Kilo.openRecordSheet({ recordId: id }); return true; }, rec.id); await waitFor(() => document.querySelector('#recordSheet').classList.contains('is-open')); await sleep(220);
