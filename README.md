@@ -1,16 +1,16 @@
 # KiloDiary · 体重手账
 
-一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有四套可随时切换的配色主题，并支持 **中文 / English 双语界面**。运行本地构建后会在 `dist/` 生成唯一的官方安装包 `KiloDiary.apk`（clean 空白手账，首次启动没有任何预填体重记录）。**`dist/` 是构建产物目录，不提交到 GitHub；官方下载见 GitHub Release。**
+一款把体重、体脂与趋势装进手账里的 Android 应用。**离线、本地优先、无需账号、零第三方依赖**，带有 **9 套预设 + 自定义**可随时切换的配色主题、**中文 / English 双语界面**与可注册的界面语言接口。运行本地构建后会在 `dist/` 生成唯一的官方安装包 `KiloDiary.apk`（clean 空白手账，首次启动没有任何预填体重记录）。**`dist/` 是构建产物目录，不提交到 GitHub；官方下载见 GitHub Release。**
 
 > 源代码仓库：[github.com/TsingYiTechnology/KiloDiary](https://github.com/TsingYiTechnology/KiloDiary)，应用内「我的」页尾也标注了地址。
 >
-> 更新日志：[CHANGELOG.md](CHANGELOG.md) · 线上正式版：[v1.0.1 Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.0.1)
+> 更新日志：[CHANGELOG.md](CHANGELOG.md) · 线上正式版：[v1.1.0 Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.1.0)
 >
-> 当前 `main` 已准备 `1.1.0`（versionCode 3）多指标与趋势升级，**尚未发布**；按约定需所有者亲自确认后才会创建 tag / Release。
+> 当前线上正式版为 `1.1.0`（versionCode 3），已于 2026-12-28 发布，包含多指标与趋势升级、体脂曲线合并、自定义配色和体验修正。
 
 <img src="docs/screenshots/android-today.png" alt="KiloDiary 在 Android 模拟器中的首页" width="360">
 
-> 设计关键词：奶油纸感、大号数字、轻手账感；可在奶油青柠、海盐蓝、蜜桃乌龙、雾紫四套主题间切换。它不催促你，只帮你把变化看清楚。
+> 设计关键词：奶油纸感、大号数字、轻手账感；可在奶油青柠、海盐蓝、蜜桃乌龙、雾紫、抹茶云、晨曦杏、樱花奶霜、燕麦拿铁、冰川蓝调九套预设或自定义配色间切换。它不催促你，只帮你把变化看清楚。
 
 ## 功能亮点
 
@@ -76,9 +76,9 @@
 
 > **安装包不入库**：仓库只包含源码、脚本与截图。官方安装包只通过 [GitHub Releases](https://github.com/TsingYiTechnology/KiloDiary/releases) 下载，仓库不跟踪 `dist/`。
 
-| 官方构建 | 本地构建产物 | 首次启动 | SHA-256（v1.0.1） |
+| 官方构建 | 本地构建产物 | 首次启动 | SHA-256（v1.1.0） |
 | --- | --- | --- | --- |
-| **KiloDiary.apk**（唯一对外发布的版本） | `dist/KiloDiary.apk`（91,525 字节） | **0 条记录**，空白手账；先设置自己的身高与目标 | `4D692B556DDB4B714C0EEDFC16793DFFB0C1E29767749863B8F9C6DB53B8EFCD` |
+| **KiloDiary.apk**（唯一对外发布的版本） | `dist/KiloDiary.apk`（103,814 字节） | **0 条记录**，空白手账；先设置自己的身高与目标 | `7187401D87242D46864DAAB4F83D61FF80466B3EC97E09FC0BD2F32CBA9C7854` |
 
 也可以在本地按下文「从源码构建」生成同一个官方 APK。
 
@@ -92,16 +92,16 @@ adb shell am start -n com.kilodiary.app/.MainActivity
 
 > **发布策略**：Release 只发布 clean 空白手账版 `KiloDiary.apk`；不发布带示例数据的 Demo 演示版，以后也不会发布。`scripts/build.ps1 -Variant demo` 仅保留给本机端到端测试的开发样例夹具，不进入 Release。
 
-> **版本说明**：本版为 `1.0.1`（versionCode `2`），高于 `1.0.0` 的 versionCode `1`，可直接覆盖安装并保留本地数据。若设备装过更早的 `1.1.0`（versionCode 同样为 2），请先导出备份，必要时卸载后重装再恢复。
+> **版本说明**：本版为 `1.1.0`（versionCode `3`），高于 `1.0.1` 的 versionCode `2`，可直接覆盖安装并保留本地数据。若设备装过 versionCode 更高的测试构建，请先导出备份，必要时卸载后重装再恢复。
 
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `com.kilodiary.app` |
-| 版本 | `1.0.1`（versionCode 2） |
+| 版本 | `1.1.0`（versionCode 3） |
 | minSdk / targetSdk / compileSdk | 26 / 34 / 36 |
 | 签名 | Android 标准 debug keystore（v2 + v3 校验通过） |
 | 权限 | 不申请任何 Android 权限（清单中无 `uses-permission`，无 `INTERNET`） |
-| APK SHA-256 | `4D692B556DDB4B714C0EEDFC16793DFFB0C1E29767749863B8F9C6DB53B8EFCD`（本机构建产物，即 v1.0.1 Release 的 `KiloDiary.apk`） |
+| APK SHA-256 | `7187401D87242D46864DAAB4F83D61FF80466B3EC97E09FC0BD2F32CBA9C7854`（本机构建产物，即 v1.1.0 Release 的 `KiloDiary.apk`） |
 
 > 该 APK 使用 Android 调试签名，适合个人 sideload 体验，不要直接用于应用商店发布。
 
