@@ -83,7 +83,7 @@
     if (triggerMain) triggerMain.textContent = date ? K.formatDateLong(date) : K.t('选择日期');
     if (triggerSub) triggerSub.textContent = date ? K.weekdayFull(K.parseYmd(date).getDay()) : '';
 
-    if (title) title.textContent = adding ? (date === today ? K.t('记录体重') : (date ? K.t('补记 ') + K.formatCn(date, false) : K.t('记录体重'))) : K.t('编辑记录');
+    if (title) title.textContent = adding ? (date === today ? K.t('记录身体数据') : (date ? K.t('补记 ') + K.formatCn(date, false) : K.t('记录身体数据'))) : K.t('编辑记录');
     if (eyebrow) eyebrow.textContent = adding ? (date === today ? 'DAILY LOG' : 'BACKFILL') : 'EDIT LOG';
     if (saveBtn) saveBtn.textContent = adding ? (date === today ? K.t('保存记录') : K.t('保存补记')) : K.t('保存修改');
 
@@ -234,8 +234,7 @@
     if (date > today) date = today;
 
     K.$('#recordId').value = record ? record.id : '';
-    var weightList = K.weightRecords();
-    fillWeight(record ? record.weight : (weightList.length ? weightList[weightList.length - 1].weight : ''));
+    fillWeight(record ? record.weight : '');
     var bodyFatInput = K.$('#bodyFatInput');
     if (bodyFatInput) bodyFatInput.value = record && record.bodyFat != null ? K.formatPercent(record.bodyFat) : '';
     fillOptional('#recordHeightInput', record && record.height != null ? record.height : '');

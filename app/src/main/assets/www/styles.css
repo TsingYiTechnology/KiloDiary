@@ -54,7 +54,8 @@ input, select, textarea { font: inherit; color: inherit; }
 .app { position: relative; z-index: 1; width: 100%; max-width: 480px; min-height: 100dvh; margin: 0 auto; }
 #appMain { min-height: 100dvh; }
 .screen { display: none; padding: 0 20px calc(112px + env(safe-area-inset-bottom, 0px)); }
-.screen.is-active { display: block; animation: screenIn 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.screen.is-active { display: block; }
+.screen.is-entering { animation: screenIn 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes screenIn { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Top bar */
@@ -876,21 +877,21 @@ button.dp-day:hover { background: var(--lime-soft); color: var(--forest); }
   @keyframes kdSectionIn { from { opacity: 0; transform: translateX(-8px); letter-spacing: 0.08em; } to { opacity: 1; transform: translateX(0); } }
   @keyframes kdNumberIn { from { opacity: 0; transform: translateY(20px) scale(0.95); filter: blur(7px); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
   @keyframes kdCalTitleIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-  .screen.is-active .intro > .overline { animation: kdOverlineIn 0.54s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .screen.is-active .intro > h1 { animation: kdHeadingIn 0.64s cubic-bezier(0.2, 0.78, 0.22, 1) both; animation-delay: 0.045s; }
-  .screen.is-active .intro > h1 .h1-soft { display: inline-block; animation: kdSoftIn 0.58s cubic-bezier(0.2, 0.78, 0.22, 1) both; animation-delay: 0.15s; }
-  .screen.is-active .intro > .lede { animation: kdLedeIn 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.19s; }
-  .screen.is-active .section-heading h2 { animation: kdSectionIn 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.08s; }
-  .screen.is-active .section-heading .eyebrow { animation: kdOverlineIn 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .screen.is-active .hero-number { display: inline-block; transform-origin: left center; animation: kdNumberIn 0.7s cubic-bezier(0.18, 0.84, 0.28, 1) both; animation-delay: 0.12s; }
-  .screen.is-active .hero-empty-title { animation: kdHeadingIn 0.62s cubic-bezier(0.2, 0.78, 0.22, 1) both; animation-delay: 0.06s; }
-  .screen.is-active .cal-title h2 { animation: kdCalTitleIn 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .screen.is-active .pace-title h2 { animation: kdSectionIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.08s; }
-  .screen.is-active .profile-copy h2 { animation: kdCalTitleIn 0.46s ease both; animation-delay: 0.1s; }
-  .screen.is-active .record-row { animation: kdLedeIn 0.4s ease both; }
-  .screen.is-active .record-row:nth-child(2) { animation-delay: 0.045s; }
-  .screen.is-active .record-row:nth-child(3) { animation-delay: 0.09s; }
-  .screen.is-active .record-row:nth-child(4) { animation-delay: 0.135s; }
+  .screen.is-entering .intro > .overline { animation: kdOverlineIn 0.54s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .screen.is-entering .intro > h1 { animation: kdHeadingIn 0.64s cubic-bezier(0.2, 0.78, 0.22, 1) both; animation-delay: 0.045s; }
+  .screen.is-entering .intro > h1 .h1-soft { display: inline-block; animation: kdSoftIn 0.58s cubic-bezier(0.2, 0.78, 0.22, 1) both; animation-delay: 0.15s; }
+  .screen.is-entering .intro > .lede { animation: kdLedeIn 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.19s; }
+  .screen.is-entering .section-heading h2 { animation: kdSectionIn 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.08s; }
+  .screen.is-entering .section-heading .eyebrow { animation: kdOverlineIn 0.52s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .screen.is-entering .hero-number { display: inline-block; transform-origin: left center; animation: kdNumberIn 0.7s cubic-bezier(0.18, 0.84, 0.28, 1) both; animation-delay: 0.12s; }
+  .screen.is-entering .hero-empty-title { animation: kdHeadingIn 0.62s cubic-bezier(0.2, 0.78, 0.22, 1) both; animation-delay: 0.06s; }
+  .screen.is-entering .cal-title h2 { animation: kdCalTitleIn 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .screen.is-entering .pace-title h2 { animation: kdSectionIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.08s; }
+  .screen.is-entering .profile-copy h2 { animation: kdCalTitleIn 0.46s ease both; animation-delay: 0.1s; }
+  .screen.is-entering .record-row { animation: kdLedeIn 0.4s ease both; }
+  .screen.is-entering .record-row:nth-child(2) { animation-delay: 0.045s; }
+  .screen.is-entering .record-row:nth-child(3) { animation-delay: 0.09s; }
+  .screen.is-entering .record-row:nth-child(4) { animation-delay: 0.135s; }
 }
 
 /* Small screens */
@@ -927,16 +928,21 @@ button.dp-day:hover { background: var(--lime-soft); color: var(--forest); }
 
 .metric-input-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .metric-field { display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--ink-soft); font-weight:600; }
-.metric-field input { width:100%; min-width:0; box-sizing:border-box; padding:10px 8px; border:1px solid var(--line); border-radius:11px; background:var(--field); color:var(--ink); font:inherit; font-size:14px; }
+.metric-field input { width:100%; min-width:0; box-sizing:border-box; padding:10px 8px; border:1px solid var(--line); border-radius:11px; background:var(--paper); color:var(--ink); font:inherit; font-size:14px; }
 .metric-field input:focus { outline:2px solid var(--accent); outline-offset:1px; }
-.metric-chart-card { margin-top:12px; }
+.metric-chart-card { margin-top:12px; padding:18px 16px 15px; border-radius:26px; }
+.metric-chart-meta { align-items:flex-start; }
+.metric-chart-meta h2 { margin:0; font-size:19px; line-height:1.3; letter-spacing:-0.02em; }
+.metric-chart-meta > span { flex:0 0 auto; padding-top:4px; text-align:right; }
+.metric-chart-meta > h2 { min-width:0; }
+.metric-chart-card .metric-empty { padding:10px 0 6px; line-height:1.7; }
 .metric-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 14px; }
 .metric-tabs button { border:1px solid var(--line); border-radius:999px; padding:6px 12px; background:transparent; color:var(--ink-soft); font:inherit; font-size:13px; }
-.metric-tabs button.is-active { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+.metric-tabs button.is-active { background:var(--ink); color:var(--paper); border-color:var(--ink); }
 .metric-chart-meta { display:flex; justify-content:space-between; gap:10px; font-size:12px; color:var(--ink-soft); margin-bottom:6px; }
 .metric-chart-svg { width:100%; height:auto; display:block; overflow:visible; }
 .metric-chart-svg .mline { fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
-.metric-chart-svg .mdot { stroke:var(--bg); stroke-width:1.5; }
+.metric-chart-svg .mdot { stroke:var(--paper); stroke-width:1.5; }
 .metric-chart-svg .m-tick { fill:var(--ink-soft); font-size:10px; }
 .metric-chart-svg .m-grid { stroke:var(--line); stroke-width:1; }
 .metric-legend { display:flex; gap:12px; flex-wrap:wrap; margin:8px 0 0; font-size:12px; color:var(--ink-soft); }
@@ -945,3 +951,53 @@ button.dp-day:hover { background: var(--lime-soft); color: var(--forest); }
 .metric-card-note { font-size:12px; line-height:1.6; color:var(--ink-soft); margin:6px 0 0; }
 .profile-birth-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
 .profile-birth-grid .control { width:100%; box-sizing:border-box; min-width:0; }
+
+/* v1.1 feedback: five metrics share one level and one grid. */
+.metric-form-lead { margin-bottom:12px; }
+.metric-form-lead .label-row { align-items:baseline; }
+.record-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:0; }
+.record-metric-field { display:flex; flex-direction:column; gap:7px; min-width:0; padding:10px 10px 11px; border:1px solid var(--line); border-radius:16px; background:var(--wash-1); color:var(--ink-soft); font-size:12px; font-weight:600; }
+.record-metric-wide { grid-column:1 / -1; }
+.metric-field-label { display:flex; align-items:baseline; gap:5px; padding:0 1px; color:var(--ink); font-size:12.5px; line-height:1.2; }
+.metric-field-label small { color:var(--muted); font-size:10.5px; font-weight:500; }
+.metric-input-box { position:relative; display:flex; align-items:center; min-width:0; }
+.metric-input-box input { width:100%; min-width:0; height:44px; padding:0 34px 0 9px; border:1px solid var(--line); border-radius:11px; background:var(--paper); color:var(--ink); font:600 17px/1 var(--font-num); }
+.metric-input-box input::placeholder { color:var(--faint); font-weight:400; font-size:13px; }
+.metric-input-box input:focus { outline:2px solid var(--forest); outline-offset:1px; border-color:transparent; }
+.metric-unit { position:absolute; right:9px; color:var(--muted); font:600 10.5px/1 var(--font); pointer-events:none; }
+.metric-field-label + .metric-input-box .metric-unit { display:none; }
+@media (max-width:365px) { .record-metric-grid { gap:8px; } .record-metric-field { padding:9px 8px 10px; } .metric-input-box input { padding-right:8px; } .metric-unit { display:none; } }
+
+.hero-progress-labels.is-single { justify-content: flex-end; }
+
+/* v1.1 feedback: profile birth facts and custom palette */
+.birth-card { margin-bottom: 13px; padding: 18px 16px 16px; }
+.birth-card .section-heading { align-items: flex-start; margin-bottom: 6px; }
+.birth-card .section-heading h2 { font-size: 19px; }
+.birth-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 11px; }
+.birth-summary > div { min-width: 0; padding: 10px 12px; border-radius: 15px; background: var(--wash-1); border: 1px solid var(--line); }
+.birth-summary span { display: block; color: var(--muted); font-size: 10.5px; font-weight: 600; }
+.birth-summary strong { display: block; overflow-wrap: anywhere; margin-top: 2px; color: var(--ink); font: 600 16px/1.35 var(--font-num); }
+.theme-custom { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+.theme-custom-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.theme-custom-head strong { flex: none; font-size: 13px; }
+.theme-custom-head small { color: var(--muted); font-size: 10.5px; text-align: right; }
+.theme-custom-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.theme-color-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 9px 9px 8px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink-soft); font-size: 11px; font-weight: 600; }
+.theme-color-field input[type="color"] { width: 100%; height: 32px; padding: 0; border: 0; border-radius: 9px; background: transparent; cursor: pointer; }
+.theme-custom-apply { width: 100%; margin-top: 10px; }
+.btn-small { min-height: 38px; padding: 0 14px; font-size: 12.5px; }
+.metric-chart-svg .mdot.is-estimated { opacity: 0.78; }
+.metric-legend span.is-unavailable { opacity: 0.44; }
+.chart-plot.is-static { cursor: default; }
+
+.record-metric-weight .metric-field-label { align-items:center; justify-content:space-between; }
+.weight-mini-steps { display:inline-flex; gap:4px; }
+.weight-mini-steps .weight-step { width:26px; height:26px; min-width:26px; padding:0; border-radius:9px; font-size:18px; line-height:1; box-shadow:none; }
+
+/* v1.1 feedback: five metrics truly equal-width rows */
+.record-metric-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.record-metric-field { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; }
+.record-metric-wide { grid-column: auto; }
+.record-metric-field .metric-field-label { flex: 0 0 116px; }
+.record-metric-field .metric-input-box { flex: 1 1 auto; justify-content: flex-end; }

@@ -35,7 +35,8 @@
     preview.textContent = copy;
   }
 
-  K.openProfileSheet = function () {
+  K.openProfileSheet = function (options) {
+    options = options || {};
     var setupPending = K.IS_CLEAN && !K.state.setupDone;
     K.ui.lastFocused = document.activeElement;
     var eyebrow = K.$('#profileSheetEyebrow');
@@ -43,7 +44,7 @@
     var submit = K.$('#profileSubmitBtn');
     var hint = K.$('#profileFieldHint');
     if (eyebrow) eyebrow.textContent = setupPending ? 'FIRST THINGS FIRST' : 'YOUR GOALS';
-    if (title) title.textContent = setupPending ? K.t('先设置你的起点') : K.t('调整目标与身高');
+    if (title) title.textContent = setupPending ? K.t('先设置你的起点') : K.t('调整目标与身体资料');
     if (submit) submit.textContent = setupPending ? K.t('开始使用') : K.t('保存设置');
     if (hint) hint.textContent = setupPending ? K.t('先填写真实的身高和目标体重；之后随时可以调整。') : K.t('身高只用来估算 BMI；目标体重决定首页的进度条。之后随时可以调整。');
     K.$('#goalInput').value = setupPending ? '' : K.formatWeightInput(K.state.profile.goal);
@@ -58,7 +59,7 @@
     K.ui.recordOpen = false;
     K.syncModalState();
     window.setTimeout(function () {
-      var input = K.$('#goalInput');
+      var input = K.$(options.focus === 'birth' ? '#birthDateInput' : '#goalInput');
       if (input) { input.focus(); try { input.select(); } catch (error) {} }
     }, 120);
   };
@@ -119,7 +120,7 @@
       schema: 2,
       exportedAt: new Date().toISOString(),
       profile: { goal: K.state.profile.goal, height: height, birthDate: K.state.profile.birthDate || null, sex: K.state.profile.sex || null },
-      appearance: { themeId: K.state.appearance.themeId },
+      appearance: { themeId: K.state.appearance.themeId, custom: K.state.appearance.custom || null },
       language: K.state.language,
       sample: Boolean(K.state.sample),
       records: K.state.records.map(function (r) {
@@ -174,20 +175,27 @@
       records.push(normalized);
     }
     records.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    var themeId = null;
+    var appearance = null;
     if (payload.appearance !== undefined && payload.appearance !== null) {
       if (typeof payload.appearance !== 'object' || typeof payload.appearance.themeId !== 'string' || !K.THEMES.some(function (t) { return t.id === payload.appearance.themeId; })) {
         return { error: K.t('备份中的配色主题无效。') };
       }
-      themeId = payload.appearance.themeId;
+      var customTheme = null;
+      if (payload.appearance.custom !== undefined && payload.appearance.custom !== null) {
+        customTheme = K.normalizeCustomTheme(payload.appearance.custom);
+        if (!customTheme) return { error: K.t('备份中的自定义配色无效。') };
+      }
+      if (payload.appearance.themeId === 'custom' && !customTheme) return { error: K.t('备份中的自定义配色无效。') };
+      appearance = { themeId: payload.appearance.themeId };
+      if (customTheme) appearance.custom = customTheme;
     }
     var language = null;
     if (payload.language !== undefined && payload.language !== null) {
-      if (payload.language !== 'zh' && payload.language !== 'en') return { error: K.t('备份的语言设置无效。') };
+      if (!K.isSupportedLanguage(payload.language)) return { error: K.t('备份的语言设置无效。') };
       language = payload.language;
     }
     var normProfile = K.normalizeProfile({ goal: goal, height: height, birthDate: payload.profile.birthDate, sex: payload.profile.sex });
-    return { data: { schema: 2, records: records, profile: normProfile, sample: false, appearance: themeId ? { themeId: themeId } : null, language: language } };
+    return { data: { schema: 2, records: records, profile: normProfile, sample: false, appearance: appearance, language: language } };
   }
   K.validateBackup = parseBackup;
 
@@ -221,8 +229,11 @@
   function applyImport(data) {
     K.state.records = data.records;
     K.state.profile = data.profile;
-    if (data.appearance && data.appearance.themeId) K.state.appearance = { themeId: data.appearance.themeId };
-    if (data.language === 'en' || data.language === 'zh') K.state.language = data.language;
+    if (data.appearance && data.appearance.themeId) {
+      K.state.appearance = { themeId: data.appearance.themeId };
+      if (data.appearance.custom) K.state.appearance.custom = data.appearance.custom;
+    }
+    if (data.language && K.isSupportedLanguage(data.language)) K.state.language = data.language;
     K.state.sample = false;
     K.state.setupDone = true;
     K.sortRecords();
@@ -275,7 +286,9 @@
     else goalCopy = K.t('目标还在前方，不急，我们慢慢来。');
     var targetBmiText = setupPending ? '—' : (targetBmi ? targetBmi.value.toFixed(1) : '—');
     var currentTheme = K.getTheme(K.state.appearance.themeId);
-    var themeOptions = K.THEMES.map(function (t) {
+    var customColors = K.normalizeCustomTheme(K.state.appearance.custom) || K.CUSTOM_THEME_DEFAULT;
+    var themeList = K.THEMES.map(function (t) { return t.id === 'custom' ? K.getTheme('custom') : t; });
+    var themeOptions = themeList.map(function (t) {
       var on = t.id === currentTheme.id;
       return '<button class="theme-option' + (on ? ' is-active' : '') + '" type="button" data-action="set-theme" data-theme-id="' + t.id + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + K.esc(K.t('使用') + K.themeName(t) + K.t('配色') + (on ? K.t('（当前）') : '')) + '" style="--tp-bg:' + t.preview.bg + ';--tp-brand:' + t.preview.brand + ';--tp-accent:' + t.preview.accent + ';">' +
         '<span class="theme-preview" aria-hidden="true"></span>' +
@@ -283,13 +296,11 @@
         '<span class="theme-check" aria-hidden="true">' + K.icon('check', 13) + '</span>' +
       '</button>';
     }).join('');
-    var languageOptions = [
-      { id: 'zh', native: '中文', sub: K.t('简体中文') },
-      { id: 'en', native: 'English', sub: K.t('English') }
-    ].map(function (item) {
+    var languageOptions = K.getLanguages().map(function (item) {
+      item = { id: item.id, native: item.native, sub: K.t(item.sub || item.native) };
       var on = (K.state.language || 'zh') === item.id;
       return '<button class="lang-option' + (on ? ' is-active' : '') + '" type="button" data-action="set-language" data-lang="' + item.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        '<span class="lang-code">' + (item.id === 'en' ? 'EN' : '中') + '</span>' +
+        '<span class="lang-code">' + K.esc((K.getLanguage(item.id) || {}).short || item.id.toUpperCase()) + '</span>' +
         '<span class="lang-info"><strong>' + item.native + '</strong><small>' + item.sub + '</small></span>' +
         '<span class="lang-check" aria-hidden="true">' + K.icon('check', 13) + '</span>' +
       '</button>';
@@ -297,7 +308,7 @@
     var languageCard = '<section class="card language-card" aria-labelledby="languageHeading">' +
       '<div class="section-heading">' +
         '<div><p class="eyebrow">LANGUAGE</p><h2 id="languageHeading">' + K.t('语言') + '</h2></div>' +
-        '<span class="lang-current" id="currentLanguageName">' + ((K.state.language === 'en') ? 'English' : '中文') + '</span>' +
+        '<span class="lang-current" id="currentLanguageName">' + K.esc((K.getLanguage(K.state.language) || K.getLanguage('zh')).native) + '</span>' +
       '</div>' +
       '<p class="theme-copy">' + K.t('选择界面语言，立即生效并自动保存。') + '</p>' +
       '<div class="lang-grid" role="group" aria-label="' + K.esc(K.t('选择语言')) + '">' + languageOptions + '</div>' +
@@ -308,6 +319,19 @@
         K.t('<span class="menu-copy"><strong>恢复演示数据</strong><span>重新载入 ') + K.SEED_POINTS.length + K.t(' 条示例记录</span></span>') + K.icon('chevronRight', 17) +
       '</button>';
 
+    var birthLabel = profile.birthDate ? profile.birthDate : K.t('未填写');
+    var sexLabel = profile.sex === 'male' ? K.t('男') : profile.sex === 'female' ? K.t('女') : K.t('未填写');
+    var birthCard = '<section class="card birth-card" id="birthProfileCard" aria-labelledby="birthProfileHeading">' +
+      '<div class="section-heading">' +
+        '<div><p class="eyebrow">BODY ESTIMATE</p><h2 id="birthProfileHeading">' + K.t('体脂估算资料') + '</h2></div>' +
+        '<button class="text-link" type="button" data-action="edit-birth-profile">' + K.icon('edit', 14) + K.t('修改') + '</button>' +
+      '</div>' +
+      K.t('<p class="theme-copy">填写出生日期和性别后才会显示三条体脂率估算曲线，修改后曲线立即更新。</p>') +
+      '<div class="birth-summary">' +
+        K.t('<div><span>出生日期</span><strong>') + K.esc(birthLabel) + '</strong></div>' +
+        K.t('<div><span>性别</span><strong>') + K.esc(sexLabel) + '</strong></div>' +
+      '</div>' +
+    '</section>';
     var html = K.topbarHtml() +
       '<section class="intro" aria-labelledby="profileTitle">' +
         K.t('<p class="overline">我的 · PROFILE</p>') +
@@ -319,6 +343,7 @@
         '<div class="profile-copy"><p class="eyebrow">LOCAL PROFILE</p><h2>' + (K.IS_CLEAN ? K.t('我的本地档案') : K.t('KiloDiary 体验档案')) + '</h2><p>' + profileCopy + '</p></div>' +
         '<span class="profile-chip">' + chip + '</span>' +
       '</section>' +
+      birthCard +
       '<section class="card theme-card" aria-labelledby="themeHeading">' +
         '<div class="section-heading">' +
           K.t('<div><p class="eyebrow">APPEARANCE</p><h2 id="themeHeading">配色主题</h2></div>') +
@@ -326,6 +351,15 @@
         '</div>' +
         K.t('<p class="theme-copy">选一套喜欢的颜色，立即生效，并记为你的默认配色。</p>') +
         K.t('<div class="theme-grid" role="group" aria-label="选择配色主题">') + themeOptions + '</div>' +
+        '<div class="theme-custom" id="themeCustomEditor">' +
+          K.t('<div class="theme-custom-head"><strong>自定义配色</strong><small>背景、主色与强调色，自动生成整套配色</small></div>') +
+          '<div class="theme-custom-grid">' +
+            K.t('<label class="theme-color-field" for="customBgColor"><span>背景色</span><input id="customBgColor" type="color" value="') + K.esc(customColors.bg) + '"></label>' +
+            K.t('<label class="theme-color-field" for="customBrandColor"><span>主色</span><input id="customBrandColor" type="color" value="') + K.esc(customColors.brand) + '"></label>' +
+            K.t('<label class="theme-color-field" for="customAccentColor"><span>强调色</span><input id="customAccentColor" type="color" value="') + K.esc(customColors.accent) + '"></label>' +
+          '</div>' +
+          K.t('<button type="button" class="btn btn-primary btn-small theme-custom-apply" data-action="apply-custom-theme">应用自定义配色</button>') +
+        '</div>' +
       '</section>' +
       languageCard +
       '<section class="card goal-card" aria-labelledby="goalHeading">' +
@@ -370,6 +404,17 @@
   };
 
   K.ui.actions['edit-profile'] = function () { K.openProfileSheet(); };
+  K.ui.actions['edit-birth-profile'] = function () { K.openProfileSheet({ focus: 'birth' }); };
+  K.ui.actions['apply-custom-theme'] = function () {
+    var bg = K.$('#customBgColor'), brand = K.$('#customBrandColor'), accent = K.$('#customAccentColor');
+    var custom = K.normalizeCustomTheme({ bg: bg ? bg.value : '', brand: brand ? brand.value : '', accent: accent ? accent.value : '' });
+    if (!custom) { K.toast(K.t('请选择有效的自定义颜色')); return; }
+    K.state.appearance.custom = custom;
+    K.state.appearance.themeId = 'custom';
+    K.persist(); K.applyTheme('custom'); K.renderProfile();
+    var active = K.$('.theme-option.is-active'); if (active) { try { active.focus({ preventScroll: true }); } catch (error) {} }
+    K.toast(K.t('已应用自定义配色'));
+  };
   K.ui.actions['set-theme'] = function (el) {
     var id = el.getAttribute('data-theme-id');
     var theme = K.getTheme(id);
@@ -385,7 +430,7 @@
   };
   K.ui.actions['set-language'] = function (el) {
     var lang = el.getAttribute('data-lang');
-    if (lang !== 'zh' && lang !== 'en') return;
+    if (!K.isSupportedLanguage(lang)) return;
     if (K.state.language === lang) { K.toast(K.t('已是当前语言')); return; }
     K.state.language = lang;
     K.persist();

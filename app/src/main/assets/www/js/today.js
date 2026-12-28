@@ -22,7 +22,7 @@
     var latest = sum.latest;
     var todayRec = sum.todayRecord;
     var status = todayRec ? K.t('今天已记录 · ') + K.recordTimeText(todayRec) : K.t('今天还未记录');
-    var cta = todayRec ? K.t('更新今日记录') : K.t('记录今日体重');
+    var cta = todayRec ? K.t('更新今日记录') : K.t('记录今日身体数据');
 
     var deltaBlock;
     if (sum.previous && sum.latestChange != null) {
@@ -40,10 +40,10 @@
       leftLabel = K.t('已达到目标体重');
       rightLabel = K.t('太棒了');
     } else if (sum.toward >= 0) {
-      leftLabel = K.t('已向目标前进 ') + Math.abs(sum.toward).toFixed(2) + ' kg';
+      leftLabel = '';
       rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(2) + ' kg';
     } else {
-      leftLabel = K.t('与目标暂时拉开 ') + Math.abs(sum.toward).toFixed(2) + ' kg';
+      leftLabel = '';
       rightLabel = K.t('还差 ') + Math.abs(profile.goal - latest.weight).toFixed(2) + ' kg';
     }
 
@@ -61,7 +61,7 @@
           deltaBlock +
         '</div>' +
         '<div class="hero-progress">' +
-          '<div class="hero-progress-labels"><span>' + leftLabel + '</span><span>' + rightLabel + '</span></div>' +
+          '<div class="hero-progress-labels' + (leftLabel ? '' : ' is-single') + '"><span>' + (leftLabel ? leftLabel + '</span><span>' : '') + rightLabel + '</span></div>' +
           K.t('<div class="progress-track" role="progressbar" aria-label="目标进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="') + sum.progressPct + '"><span style="width:' + sum.progressPct + '%"></span></div>' +
           K.t('<div class="hero-progress-foot"><span>起点 ') + K.formatWeight(sum.first.weight) + ' kg</span><span>' + sum.progressPct + '%</span></div>' +
         '</div>' +

@@ -5,10 +5,30 @@
   K.BUILD = window.KILO_BUILD || { variant: 'demo', clean: false };
   K.IS_CLEAN = Boolean(K.BUILD.clean);
   K.LANG = 'zh';
+  K.LANGUAGES = (window.KILO_LANGUAGES || [{ id: 'zh', native: '中文', sub: '简体中文', short: '中', htmlLang: 'zh-CN' }, { id: 'en', native: 'English', sub: 'English', short: 'EN', htmlLang: 'en' }]).slice();
+  K.getLanguage = function (code) {
+    for (var i = 0; i < K.LANGUAGES.length; i++) if (K.LANGUAGES[i].id === code) return K.LANGUAGES[i];
+    return null;
+  };
+  K.getLanguages = function () { return K.LANGUAGES.slice(); };
+  K.isSupportedLanguage = function (code) { return !!K.getLanguage(code); };
+  K.normalizeLanguage = function (code) { return K.isSupportedLanguage(code) ? code : 'zh'; };
+  K.registerLanguage = function (code, meta, phrases) {
+    if (typeof code !== 'string' || !/^[a-z]{2,3}(?:-[A-Za-z0-9]+)?$/.test(code) || !meta || typeof meta !== 'object') return null;
+    window.KILO_I18N = window.KILO_I18N || {};
+    window.KILO_I18N[code] = Object.assign({}, window.KILO_I18N[code] || {}, phrases && typeof phrases === 'object' ? phrases : {});
+    var existing = K.getLanguage(code);
+    if (existing) return existing;
+    var entry = { id: code, native: String(meta.native || code), sub: String(meta.sub || meta.native || code), short: String(meta.short || code.toUpperCase().slice(0, 3)), htmlLang: String(meta.htmlLang || code) };
+    K.LANGUAGES.push(entry);
+    if (window.KILO_LANGUAGES) window.KILO_LANGUAGES.push(entry);
+    return entry;
+  };
   K.t = function (text, vars) {
-    if (K.LANG !== 'en') return text;
-    var dict = (window.KILO_I18N && window.KILO_I18N.en) || {};
-    var out = Object.prototype.hasOwnProperty.call(dict, text) ? dict[text] : text;
+    if (K.LANG === 'zh') return text;
+    var dict = (window.KILO_I18N && window.KILO_I18N[K.LANG]) || {};
+    var base = (window.KILO_I18N && window.KILO_I18N.en) || {};
+    var out = Object.prototype.hasOwnProperty.call(dict, text) ? dict[text] : (Object.prototype.hasOwnProperty.call(base, text) ? base[text] : text);
     if (vars) out = out.replace(/\{(\w+)\}/g, function (match, key) { return vars[key] != null ? vars[key] : match; });
     return out;
   };
@@ -34,27 +54,80 @@
     { id: 'cream', name: '奶油青柠', mood: '温暖 · 元气', bg: '#F6F4EC', preview: { bg: '#F6F4EC', brand: '#173F2F', accent: '#D7F77E' } },
     { id: 'sea', name: '海盐蓝', mood: '清爽 · 安静', bg: '#EDF5F5', preview: { bg: '#EDF5F5', brand: '#123E4A', accent: '#9FE5DE' } },
     { id: 'peach', name: '蜜桃乌龙', mood: '柔和 · 甜暖', bg: '#FAF0E8', preview: { bg: '#FAF0E8', brand: '#5B2D2A', accent: '#F7C6AC' } },
-    { id: 'mist', name: '雾紫', mood: '松弛 · 浪漫', bg: '#F3EFF8', preview: { bg: '#F3EFF8', brand: '#3E2C64', accent: '#DCC9FF' } }
+    { id: 'mist', name: '雾紫', mood: '松弛 · 浪漫', bg: '#F3EFF8', preview: { bg: '#F3EFF8', brand: '#3E2C64', accent: '#DCC9FF' } },
+    { id: 'matcha', name: '抹茶云', mood: '清新 · 自然', bg: '#F1F5E8', preview: { bg: '#F1F5E8', brand: '#2D4A30', accent: '#C2E28E' } },
+    { id: 'sunrise', name: '晨曦杏', mood: '明亮 · 温暖', bg: '#FFF3E4', preview: { bg: '#FFF3E4', brand: '#5C3524', accent: '#FFD08C' } },
+    { id: 'sakura', name: '樱花奶霜', mood: '轻柔 · 甜美', bg: '#FFF1F4', preview: { bg: '#FFF1F4', brand: '#5C2D40', accent: '#FFC5D5' } },
+    { id: 'oat', name: '燕麦拿铁', mood: '静稳 · 醇厚', bg: '#F5EFE4', preview: { bg: '#F5EFE4', brand: '#4A3827', accent: '#E8C99C' } },
+    { id: 'glacier', name: '冰川蓝调', mood: '透亮 · 冷静', bg: '#EEF5FF', preview: { bg: '#EEF5FF', brand: '#223E65', accent: '#A9CFFF' } },
+    { id: 'custom', name: '自定义', mood: '我的专属配色', bg: '#F6F4EC', preview: { bg: '#F6F4EC', brand: '#173F2F', accent: '#D7F77E' } }
   ];
+  K.CUSTOM_THEME_DEFAULT = { bg: '#F6F4EC', brand: '#173F2F', accent: '#D7F77E' };
+  K.normalizeCustomTheme = function (raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var out = {};
+    ['bg', 'brand', 'accent'].forEach(function (key) {
+      var value = typeof raw[key] === 'string' ? raw[key].trim().toLowerCase() : '';
+      if (!/^#[0-9a-f]{6}$/.test(value)) out = null; else if (out) out[key] = value;
+    });
+    return out;
+  };
+  function themeHex(hex) { var v = String(hex || '').replace('#', ''); if (v.length === 3) v = v.replace(/./g, '$&$&'); return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)]; }
+  function themeMix(a, b, t) { var x = themeHex(a), y = themeHex(b); function ch(i) { return Math.round(x[i] + (y[i] - x[i]) * t); } return '#' + [ch(0), ch(1), ch(2)].map(function (n) { return Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0'); }).join(''); }
+  function themeRgba(hex, alpha) { var c = themeHex(hex); return 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + alpha + ')'; }
+  K.themePalette = function (theme) {
+    var pv = theme.preview || K.CUSTOM_THEME_DEFAULT;
+    var bg = pv.bg, brand = pv.brand, accent = pv.accent;
+    return {
+      '--cream': bg, '--paper': themeMix(bg, '#FFFFFF', 0.72), '--ink': brand,
+      '--ink-soft': themeMix(brand, bg, 0.2), '--muted': themeMix(brand, bg, 0.53), '--faint': themeMix(brand, bg, 0.68),
+      '--line': themeMix(brand, bg, 0.88), '--line-strong': themeMix(brand, bg, 0.77),
+      '--forest': brand, '--forest-2': themeMix(brand, '#FFFFFF', 0.16), '--lime': accent, '--lime-soft': themeMix(accent, bg, 0.58),
+      '--hero-a': themeMix(brand, '#FFFFFF', 0.12), '--hero-b': brand, '--hero-c': themeMix(brand, '#000000', 0.28),
+      '--hero-ring': themeRgba(accent, 0.22), '--hero-ring-soft': themeRgba(accent, 0.05), '--hero-ring-faint': themeRgba(accent, 0.028),
+      '--hero-glow': themeRgba(accent, 0.06), '--hero-chip-bg': themeRgba(accent, 0.115), '--hero-chip-border': themeRgba(accent, 0.16),
+      '--lime-hover': themeMix(accent, '#FFFFFF', 0.18), '--lime-deep': themeMix(accent, brand, 0.18),
+      '--ambient-a': themeRgba(accent, 0.26), '--ambient-b': themeRgba(themeMix(accent, '#F4B99F', 0.35), 0.16),
+      '--nav-bg': themeRgba(themeMix(bg, '#FFFFFF', 0.4), 0.93), '--sheet-bg': themeMix(bg, '#FFFFFF', 0.62), '--outer-bg': themeMix(bg, brand, 0.12),
+      '--good': brand, '--warm': '#B2553D', '--accent-soft': themeMix(accent, bg, 0.58), '--accent-soft-2': themeMix(accent, bg, 0.44), '--accent-border': themeMix(accent, bg, 0.32),
+      '--wash-1': themeMix(bg, brand, 0.035), '--wash-2': themeMix(bg, brand, 0.06), '--chart-grid': themeMix(brand, bg, 0.88), '--chart-axis': themeMix(brand, bg, 0.55),
+      '--chart-area': themeMix(accent, brand, 0.22), '--chart-goal': themeMix(brand, bg, 0.12)
+    };
+  };
+  K._themePaletteKeys = Object.keys(K.themePalette(K.THEMES[0]));
   K.getTheme = function (id) {
-    for (var i = 0; i < K.THEMES.length; i++) { if (K.THEMES[i].id === id) return K.THEMES[i]; }
-    return K.THEMES[0];
+    var found = null;
+    for (var i = 0; i < K.THEMES.length; i++) { if (K.THEMES[i].id === id) found = K.THEMES[i]; }
+    if (!found) found = K.THEMES[0];
+    if (found.id === 'custom') {
+      var custom = (K.state && K.state.appearance && K.state.appearance.custom) || K.CUSTOM_THEME_DEFAULT;
+      return { id: 'custom', name: found.name, mood: found.mood, bg: custom.bg, preview: { bg: custom.bg, brand: custom.brand, accent: custom.accent } };
+    }
+    return found;
   };
   K.applyTheme = function (themeId) {
     var theme = K.getTheme(themeId);
     document.documentElement.setAttribute('data-theme', theme.id);
+    var root = document.documentElement.style;
+    K._themePaletteKeys.forEach(function (key) { root.removeProperty(key); });
+    if (['cream', 'sea', 'peach', 'mist'].indexOf(theme.id) === -1) {
+      var vars = K.themePalette(theme);
+      Object.keys(vars).forEach(function (key) { root.setProperty(key, vars[key]); });
+    }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme.bg);
+    if (meta) meta.setAttribute('content', theme.preview.bg);
     if (window.KiloNative && typeof window.KiloNative.setSystemBars === 'function') {
-      try { window.KiloNative.setSystemBars(theme.bg, true); } catch (error) {}
+      try { window.KiloNative.setSystemBars(theme.preview.bg, true); } catch (error) {}
     }
     return theme;
   };
 
   var staticTextOriginals = typeof WeakMap === 'function' ? new WeakMap() : null;
   function hasEnglishPhrase(value) {
-    var dict = window.KILO_I18N && window.KILO_I18N.en;
-    return !!dict && Object.prototype.hasOwnProperty.call(dict, value);
+    var all = window.KILO_I18N || {};
+    var codes = Object.keys(all);
+    for (var i = 0; i < codes.length; i++) if (Object.prototype.hasOwnProperty.call(all[codes[i]], value)) return true;
+    return false;
   }
   K.translateStaticDom = function () {
     if (!staticTextOriginals) return;
@@ -74,7 +147,7 @@
         }
         var lead = raw.match(/^\s*/)[0];
         var trail = raw.match(/\s*$/)[0];
-        node.nodeValue = lead + (K.LANG === 'en' ? K.t(original) : original) + trail;
+        node.nodeValue = lead + K.t(original) + trail;
       }
       var attrs = ['aria-label', 'placeholder', 'title'];
       var elements = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
@@ -93,15 +166,16 @@
             key = trimmedAttr;
             store[attr] = key;
           }
-          el.setAttribute(attr, K.LANG === 'en' ? K.t(key) : key);
+          el.setAttribute(attr, K.t(key));
         });
       });
     });
   };
   K.applyLanguage = function (language) {
-    K.LANG = language === 'en' ? 'en' : 'zh';
+    K.LANG = K.normalizeLanguage(language);
     if (K.state) K.state.language = K.LANG;
-    document.documentElement.setAttribute('lang', K.LANG === 'en' ? 'en' : 'zh-CN');
+    var langMeta = K.getLanguage(K.LANG) || {};
+    document.documentElement.setAttribute('lang', langMeta.htmlLang || K.LANG);
     document.title = K.t('KiloDiary · 体重手账');
     var meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute('content', K.t('KiloDiary — 一款把体重记录、趋势与目标装进手账里的安卓应用。'));
@@ -205,15 +279,15 @@
   K.formatMD = function (s) { var d = K.parseYmd(s); return (d.getMonth() + 1) + '.' + d.getDate(); };
   K.formatCn = function (s, withWeekday) {
     var d = K.parseYmd(s);
-    if (K.LANG === 'en') return K.MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + (withWeekday ? ' · ' + K.WEEKDAY_FULL_EN[d.getDay()] : '');
+    if (K.LANG !== 'zh') return K.MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + (withWeekday ? ' · ' + K.WEEKDAY_FULL_EN[d.getDay()] : '');
     return (d.getMonth() + 1) + '月' + d.getDate() + '日' + (withWeekday ? ' · ' + K.WEEKDAY_FULL[d.getDay()] : '');
   };
-  K.weekdayFull = function (index) { return K.LANG === 'en' ? K.WEEKDAY_FULL_EN[index] : K.WEEKDAY_FULL[index]; };
-  K.formatMonthTitle = function (year, monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] + ' ' + year : year + '年' + (monthIndex + 1) + '月'; };
-  K.monthLogTitle = function (monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] + ' log' : (monthIndex + 1) + '月记录'; };
-  K.monthName = function (monthIndex) { return K.LANG === 'en' ? K.MONTHS_EN[monthIndex] : (monthIndex + 1) + '月'; };
-  K.formatDateLong = function (s) { var d = K.parseYmd(s); return K.LANG === 'en' ? K.MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
-  K.weekdayShort = function (s) { var day = K.parseYmd(s).getDay(); return K.LANG === 'en' ? K.WEEKDAY_SHORT_EN[day] : K.WEEKDAY_SHORT[day]; };
+  K.weekdayFull = function (index) { return K.LANG !== 'zh' ? K.WEEKDAY_FULL_EN[index] : K.WEEKDAY_FULL[index]; };
+  K.formatMonthTitle = function (year, monthIndex) { return K.LANG !== 'zh' ? K.MONTHS_EN[monthIndex] + ' ' + year : year + '年' + (monthIndex + 1) + '月'; };
+  K.monthLogTitle = function (monthIndex) { return K.LANG !== 'zh' ? K.MONTHS_EN[monthIndex] + ' log' : (monthIndex + 1) + '月记录'; };
+  K.monthName = function (monthIndex) { return K.LANG !== 'zh' ? K.MONTHS_EN[monthIndex] : (monthIndex + 1) + '月'; };
+  K.formatDateLong = function (s) { var d = K.parseYmd(s); return K.LANG !== 'zh' ? K.MONTHS_EN[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() : d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
+  K.weekdayShort = function (s) { var day = K.parseYmd(s).getDay(); return K.LANG !== 'zh' ? K.WEEKDAY_SHORT_EN[day] : K.WEEKDAY_SHORT[day]; };
   K.slotLabel = function (slot) { return K.t(K.SLOT_LABELS[slot] || K.SLOT_LABELS.morning); };
   K.themeName = function (theme) { return K.t(theme.name); };
   K.themeMood = function (theme) { return K.t(theme.mood); };
@@ -350,12 +424,17 @@
       if (seen[r.id]) r.id = K.makeId();
       seen[r.id] = true;
     });
-    var themeId = raw.appearance && raw.appearance.themeId;
+    var appearanceRaw = raw.appearance && typeof raw.appearance === 'object' ? raw.appearance : {};
+    var themeId = appearanceRaw.themeId;
     if (!themeId && typeof raw.theme === 'string') themeId = raw.theme;
     if (!K.THEMES.some(function (t) { return t.id === themeId; })) themeId = 'cream';
+    var customColors = K.normalizeCustomTheme(appearanceRaw.custom);
+    if (themeId === 'custom' && !customColors) themeId = 'cream';
+    var appearanceOut = { themeId: themeId };
+    if (customColors) appearanceOut.custom = customColors;
     var sample = Boolean(raw.sample);
     var setupDone = !K.IS_CLEAN || raw.setupDone === true || (!sample && records.length > 0);
-    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: { themeId: themeId }, sample: sample, setupDone: setupDone, language: raw.language === 'en' ? 'en' : 'zh' };
+    return { schema: 2, records: records, profile: K.normalizeProfile(raw.profile), appearance: appearanceOut, sample: sample, setupDone: setupDone, language: K.normalizeLanguage(raw.language) };
   };
 
   K.seedBodyFat = function (daysAgo, index) {
@@ -407,11 +486,14 @@
       }
       return row;
     });
-    return JSON.stringify({
+    var packed = {
       v: 2, r: records, p: [state.profile.goal, state.profile.height, state.profile.birthDate || '', state.profile.sex || ''],
       t: state.appearance.themeId, s: state.sample ? 1 : 0,
-      d: state.setupDone ? 1 : 0, l: state.language === 'en' ? 'en' : 'zh'
-    });
+      d: state.setupDone ? 1 : 0, l: K.normalizeLanguage(state.language)
+    };
+    var packedCustom = K.normalizeCustomTheme(state.appearance.custom);
+    if (packedCustom) packed.c = [packedCustom.bg, packedCustom.brand, packedCustom.accent];
+    return JSON.stringify(packed);
   };
   K.decodeStoredState = function (payload) {
     if (!payload || payload.v !== 2 || !Array.isArray(payload.r)) return null;
@@ -436,8 +518,8 @@
     return {
       schema: 2, records: records,
       profile: { goal: payload.p ? payload.p[0] : null, height: payload.p ? payload.p[1] : null, birthDate: payload.p ? payload.p[2] : null, sex: payload.p ? payload.p[3] : null },
-      appearance: { themeId: payload.t }, sample: Boolean(payload.s),
-      setupDone: Boolean(payload.d), language: payload.l === 'en' ? 'en' : 'zh'
+      appearance: { themeId: payload.t, custom: Array.isArray(payload.c) && payload.c.length === 3 ? { bg: payload.c[0], brand: payload.c[1], accent: payload.c[2] } : null }, sample: Boolean(payload.s),
+      setupDone: Boolean(payload.d), language: K.normalizeLanguage(payload.l)
     };
   };
   K.loadState = function () {
@@ -470,7 +552,7 @@
   };
 
   K.state = K.loadState();
-  K.LANG = K.state.language === 'en' ? 'en' : 'zh';
+  K.LANG = K.normalizeLanguage(K.state.language);
 
   K.ui = {
     activeTab: 'today',
@@ -627,6 +709,10 @@
       var c1y = p1.y + (p2.y - p0.y) / 6;
       var c2x = p2.x - (p3.x - p1.x) / 6;
       var c2y = p2.y - (p3.y - p1.y) / 6;
+      var loX = Math.min(p1.x, p2.x), hiX = Math.max(p1.x, p2.x);
+      var loY = Math.min(p1.y, p2.y), hiY = Math.max(p1.y, p2.y);
+      c1x = Math.max(loX, Math.min(hiX, c1x)); c1y = Math.max(loY, Math.min(hiY, c1y));
+      c2x = Math.max(loX, Math.min(hiX, c2x)); c2y = Math.max(loY, Math.min(hiY, c2y));
       d += ' C' + f(c1x) + ' ' + f(c1y) + ',' + f(c2x) + ' ' + f(c2y) + ',' + f(p2.x) + ' ' + f(p2.y);
     }
     return d;
@@ -684,22 +770,23 @@
     return b;
   };
 
+  K.bodyFatFromValues = function (values, method) {
+    if (!values || (values.sex !== 'male' && values.sex !== 'female')) return null;
+    var age = values.age, sex = values.sex === 'male' ? 1 : 0, val = null;
+    if (age == null || age < 0 || age > 120) return null;
+    var h = values.height, w = values.weight, wa = values.waist;
+    if (method === 'bmi' && values.bmi != null) val = 1.2 * values.bmi + 0.23 * age - 5.4 - 10.8 * sex;
+    else if (method === 'waist' && h != null && wa != null && wa > 0) val = 64 - 20 * (h / wa) + 12 * sex;
+    else if (method === 'waistSlim' && w != null && wa != null && w > 0) val = (wa * 0.74 - (w * 0.082 + (sex ? 44.74 : 34.89))) / w * 100;
+    if (val == null || !isFinite(val) || val < 1 || val > 80) return null;
+    return K.round1(val);
+  };
+
   K.estimateBodyFat = function (record, method) {
-    if (record.bodyFat != null) return record.bodyFat;
+    if (!record) return null;
     var p = K.state.profile;
     if (!p.birthDate || !p.sex) return null;
-    var age = K.ageAt(record.date);
-    if (age == null) return null;
-    var sex = p.sex === 'male' ? 1 : 0;
-    var h = K.heightAt(record.date), w = record.weight, wa = record.waist;
-    var bmi = K.bmiForRecord(record);
-    var val = null;
-    if (method === 'bmi' && bmi != null) val = 1.2 * bmi + 0.23 * age - 5.4 - 10.8 * sex;
-    else if (method === 'waist' && h != null && wa != null) val = 64 - 20 * (h / wa) + 12 * sex;
-    else if (method === 'waistSlim' && w != null && wa != null) val = (wa * 0.74 - (w * 0.082 + (sex ? 44.74 : 34.89))) / w * 100;
-    if (val == null || !isFinite(val)) return null;
-    if (val < 1 || val > 80) return null;
-    return K.round1(val);
+    return K.bodyFatFromValues({ age: K.ageAt(record.date), sex: p.sex, height: K.heightAt(record.date), weight: record.weight, waist: record.waist, bmi: K.bmiForRecord(record) }, method);
   };
 
   K.chartModel = function (rangeId) {
@@ -1008,14 +1095,29 @@
     K.syncChrome();
   };
 
+  K.animateActiveScreen = function () {
+    K.$$('.screen').forEach(function (screen) { screen.classList.remove('is-entering'); });
+    var screen = K.$('#screen-' + K.ui.activeTab);
+    if (!screen) return;
+    void screen.offsetWidth;
+    screen.classList.add('is-entering');
+    if (K.ui._screenEnterTimer) window.clearTimeout(K.ui._screenEnterTimer);
+    K.ui._screenEnterTimer = window.setTimeout(function () {
+      K.$$('.screen.is-entering').forEach(function (item) { item.classList.remove('is-entering'); });
+      K.ui._screenEnterTimer = null;
+    }, 820);
+  };
+
   K.switchTab = function (tab) {
     if (['today', 'trend', 'history', 'profile'].indexOf(tab) === -1) return;
+    if (tab === K.ui.activeTab) return;
     if (K.ui.confirmOpen) K.closeConfirm(false);
     if (K.ui.recordOpen && typeof K.closeRecordSheet === 'function') K.closeRecordSheet(false);
     if (K.ui.profileOpen && typeof K.closeProfileSheet === 'function') K.closeProfileSheet(false);
     K.ui.activeTab = tab;
     K.syncChrome();
     K.renderTab(tab);
+    K.animateActiveScreen();
     window.scrollTo(0, 0);
   };
 
@@ -1156,6 +1258,7 @@
     K.ui.initHooks.forEach(function (fn) { try { fn(); } catch (error) { console.error(error); } });
     K.syncChrome();
     K.renderAll();
+    K.animateActiveScreen();
     K.syncModalState();
   };
 })();

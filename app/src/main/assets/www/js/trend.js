@@ -29,6 +29,8 @@
     return null;
   }
 
+  K.trendInspectable = function (rangeId) { return rangeId === '7d' || rangeId === '30d'; };
+
   K.updateTrendSelection = function (id, model) {
     var wrap = K.$('#trendChartWrap');
     if (!wrap) return;
@@ -65,6 +67,7 @@
   function bindTrendChart(model) {
     var wrap = K.$('#trendChartWrap');
     if (!wrap || !model.points.length) return;
+    if (!K.trendInspectable(K.ui.trendRange)) return;
     var current = K.ui.trendSelectedId || model.selectedId;
 
     function pick(clientX) {
@@ -149,14 +152,16 @@
     var chartBlock;
     if (pts.length) {
       var selected = findPoint(model, selectedId) || pts[pts.length - 1];
-      var hint = pts.length === 1 ? K.t('再记一笔，曲线就会慢慢出现') : K.t('轻点或左右拖动，查看每一次记录');
+      var inspectable = K.trendInspectable(spec.id);
+      var hint = !inspectable ? K.t('大范围已关闭点选查看；切到 7天 或 30天 可逐条查看。') : pts.length === 1 ? K.t('再记一笔，曲线就会慢慢出现') : K.t('轻点或左右拖动，查看每一次记录');
+      var chartAria = inspectable ? trendAria(model, selected) : K.t('体重趋势图，') + K.t(spec.label) + K.t('，共 ') + pts.length + K.t(' 条记录。');
       chartBlock = '' +
-        '<div id="trendChartWrap" class="chart-plot" tabindex="0" role="group" data-selected-id="' + K.esc(selected.id) + '" aria-label="' + K.esc(trendAria(model, selected)) + '">' +
+        '<div id="trendChartWrap" class="chart-plot' + (inspectable ? '' : ' is-static') + '"' + (inspectable ? ' tabindex="0" role="group"' : '') + ' data-selected-id="' + K.esc(selected.id) + '" aria-label="' + K.esc(chartAria) + '">' +
           K.chartSvg(model, { prefix: 'trend', selectedId: selected.id }) +
-          '<div id="trendTip" class="chart-tip" hidden>' +
+          (inspectable ? '<div id="trendTip" class="chart-tip" hidden>' +
             '<strong><span id="trendTipWeight"></span><small>kg</small></strong>' +
             '<span id="trendTipMeta"></span>' +
-          '</div>' +
+          '</div>' : '') +
         '</div>' +
         '<div class="chart-foot"><span class="chart-hint"><span class="hint-dot"></span>' + hint + '</span><span>' + pts.length + K.t(' 次称重</span></div>');
     } else {
@@ -255,19 +260,85 @@
     return date >= K.addDays(K.todayKey(), -(spec.days - 1)) && date <= K.todayKey();
   }
 
-  function metricSeries(metric, rangeId) {
+  function targetDatesFor(rangeId) {
+    var dates = [];
+    K.state.records.forEach(function (r) { if (inTrendRange(r.date, rangeId)) dates.push(r.date); });
+    dates.sort();
+    return dates;
+  }
+
+  function rawMetricPoints(field) {
     var out = [];
     K.state.records.forEach(function (r) {
-      if (!inTrendRange(r.date, rangeId)) return;
-      var v = null, manual = false;
-      if (metric === 'bmi') { v = K.bmiForRecord(r); manual = r.bmiManual != null; }
-      else if (metric === 'height') { v = r.height; manual = true; }
-      else if (metric === 'waist') { v = r.waist; manual = true; }
-      else if (metric === 'bodyFat') { v = r.bodyFat; manual = true; }
-      if (v == null || !isFinite(v)) return;
-      out.push({ id: r.id, date: r.date, value: v, manual: manual });
+      var v = r[field];
+      if (v != null && isFinite(v)) out.push({ date: r.date, value: Number(v) });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return out;
+  }
+
+  function interpolatedValue(raw, date) {
+    if (!raw.length) return null;
+    var n = K.dayNum(date);
+    var firstN = K.dayNum(raw[0].date), last = raw[raw.length - 1], lastN = K.dayNum(last.date);
+    if (n <= firstN) return { value: raw[0].value, actual: n === firstN };
+    if (n >= lastN) return { value: last.value, actual: n === lastN };
+    for (var i = 0; i < raw.length; i++) {
+      var current = raw[i], cn = K.dayNum(current.date);
+      if (n === cn) return { value: current.value, actual: true };
+      if (n < cn) {
+        var prev = raw[i - 1], pn = K.dayNum(prev.date);
+        var t = (n - pn) / Math.max(1, cn - pn);
+        return { value: prev.value + (current.value - prev.value) * t, actual: false };
+      }
+    }
+    return null;
+  }
+
+  function dynamicSeries(raw, dates, field) {
+    var out = [];
+    dates.forEach(function (date) {
+      var hit = interpolatedValue(raw, date);
+      if (!hit) return;
+      out.push({ id: 'metric-' + field + '-' + date, date: date, value: K.round1(hit.value), manual: hit.actual });
     });
     return out;
+  }
+
+  function bmiSeries(rangeId) {
+    var dates = targetDatesFor(rangeId);
+    var weights = rawMetricPoints('weight');
+    var heights = rawMetricPoints('height');
+    var manual = rawMetricPoints('bmiManual');
+    var fallbackHeight = K.state.profile.height != null ? K.state.profile.height : null;
+    var out = [];
+    dates.forEach(function (date) {
+      var man = interpolatedValue(manual, date);
+      if (man && man.actual) { out.push({ id: 'metric-bmi-' + date, date: date, value: K.round1(man.value), manual: true }); return; }
+      var w = interpolatedValue(weights, date);
+      var h = heights.length ? interpolatedValue(heights, date) : (fallbackHeight ? { value: fallbackHeight, actual: false } : null);
+      if (w && h && h.value > 0 && w.value > 0) {
+        out.push({ id: 'metric-bmi-' + date, date: date, value: K.round1(w.value / Math.pow(h.value / 100, 2)), manual: false });
+      } else if (man) {
+        out.push({ id: 'metric-bmi-' + date, date: date, value: K.round1(man.value), manual: false });
+      }
+    });
+    return out;
+  }
+
+  function metricSeries(metric, rangeId) {
+    var dates = targetDatesFor(rangeId);
+    if (metric === 'bmi') return bmiSeries(rangeId);
+    if (metric === 'height') {
+      var heights = rawMetricPoints('height');
+      if (!heights.length && K.state.profile.height != null) {
+        var baseline = K.state.profile.height;
+        return dates.map(function (date) { return { id: 'metric-height-' + date, date: date, value: baseline, manual: false }; });
+      }
+      return dynamicSeries(heights, dates, 'height');
+    }
+    if (metric === 'waist') return dynamicSeries(rawMetricPoints('waist'), dates, 'waist');
+    return dynamicSeries(rawMetricPoints(metric), dates, metric);
   }
 
   function metricTitle(metric) {
@@ -293,7 +364,8 @@
     var plotW = W - left - right, plotH = H - top - bottom;
     var startDate, endDate;
     if (rangeId === 'all') {
-      startDate = all[0].date; endDate = all[all.length - 1].date;
+      var dates = all.map(function (p) { return p.date; }).sort();
+      startDate = dates[0]; endDate = dates[dates.length - 1];
       if (startDate === endDate) startDate = K.addDays(endDate, -1);
     } else {
       var spec = K.getRangeSpec(rangeId), today = K.todayKey();
@@ -313,10 +385,11 @@
     parts.push('<text class="m-tick" x="' + left + '" y="' + (H - 8) + '" text-anchor="start">' + K.formatMD(startDate) + '</text>');
     parts.push('<text class="m-tick" x="' + (left + plotW) + '" y="' + (H - 8) + '" text-anchor="end">' + K.formatMD(endDate) + '</text>');
     series.forEach(function (s) {
+      if (!s.points.length) return;
       var pts = s.points.map(function (p) { return { x: px(p.date), y: py(p.value), id: p.id, date: p.date, value: p.value, manual: p.manual }; });
       if (pts.length >= 2) parts.push('<path class="mline" d="' + K.smoothPath(pts) + '" style="stroke:' + s.color + '"/>');
       pts.forEach(function (pt) {
-        parts.push('<circle class="mdot' + (pt.manual ? ' is-manual' : '') + '" data-metric="' + K.esc(s.metric || '') + '" data-date="' + K.esc(pt.date) + '" data-value="' + pt.value + '"' + (pt.manual ? ' data-manual="1"' : '') + ' cx="' + pt.x.toFixed(2) + '" cy="' + pt.y.toFixed(2) + '" r="' + (pt.manual ? 4.2 : 3.2) + '" fill="' + s.color + '"/>');
+        parts.push('<circle class="mdot' + (pt.manual ? ' is-manual' : ' is-estimated') + '" data-metric="' + K.esc(s.metric || '') + '" data-date="' + K.esc(pt.date) + '" data-value="' + pt.value + '"' + (pt.manual ? ' data-manual="1"' : ' data-estimated="1"') + ' cx="' + pt.x.toFixed(2) + '" cy="' + pt.y.toFixed(2) + '" r="' + (pt.manual ? 4.2 : 2.4) + '" fill="' + s.color + '"/>');
       });
     });
     parts.push('</svg>');
@@ -325,51 +398,79 @@
 
   function metricChartCard(metric, rangeId) {
     var pts = metricSeries(metric, rangeId);
-    var series = [{ metric: metric, color: '#3E7C78', points: pts }];
-    var aria = metricTitle(metric) + ' · ' + K.t(K.getRangeSpec(rangeId).label) + ' · ' + pts.length + K.t(' 条记录');
+    var series = [{ metric: metric, color: metric === 'bmi' ? '#3E7C78' : metric === 'height' ? '#2F6F9E' : '#B97A42', points: pts }];
+    var recorded = pts.filter(function (p) { return p.manual; }).length;
+    var estimated = pts.length - recorded;
+    var aria = metricTitle(metric) + ' · ' + K.t(K.getRangeSpec(rangeId).label) + ' · ' + pts.length + K.t(' 个数据点');
     var body = pts.length ? metricChartSvg(series, rangeId, aria) : K.t('<div class="metric-empty">还没有这项数据。在「记录」里单独填写或编辑任意记录即可补上。</div>');
-    var hint = metric === 'bmi' ? K.t('手动 BMI 优先；留空时按当天身高与体重自动计算。') : metric === 'height' ? K.t('每次记录的身高会连成曲线，并用于 BMI 计算。') : metric === 'waist' ? K.t('腰围可和体重同天填写，也可以单独记录。') : K.t('手动体脂率优先；填写出生日期与性别后还会显示三种估算曲线。');
+    var hint = metric === 'bmi' ? K.t('实心点是你手动填写的 BMI；小点按体重和身高动态计算，缺少当天数据时使用相邻记录的估算值。') : metric === 'height' ? K.t('实心点是手动记录的身高；其他日期按相邻身高动态估算，资料中的身高仍会用于 BMI 计算。') : K.t('实心点是手动记录的腰围；其他日期按相邻记录动态估算。');
+    var meta = pts.length ? '<span>' + K.t('实记 ') + recorded + K.t(' 条') + (estimated ? ' · ' + K.t('估算 ') + estimated + K.t(' 条') : '') + '</span>' : '<span>' + K.t('暂无数据') + '</span>';
     return '<article class="card metric-chart-card" id="metric-' + metric + '-card">' +
-      '<div class="metric-chart-meta"><h2>' + metricTitle(metric) + '</h2><span>' + pts.length + K.t(' 条记录') + (pts.length ? ' · ' + K.t('最新 ') + metricValueText(metric, pts[pts.length - 1].value) + ' ' + metricUnit(metric) : '') + '</span></div>' +
+      '<div class="metric-chart-meta"><h2>' + metricTitle(metric) + '</h2>' + meta + '</div>' +
       body + '<p class="metric-card-note">' + hint + '</p></article>';
   }
 
-  function bodyFatEstimateCard(rangeId) {
+  function bodyFatInputSeries(rangeId) {
+    return dynamicSeries(rawMetricPoints('bodyFat'), targetDatesFor(rangeId), 'bodyFat');
+  }
+
+  function bodyFatEstimateSeries(rangeId, method) {
+    var p = K.state.profile;
+    if (!p.birthDate || !p.sex) return [];
+    var dates = targetDatesFor(rangeId);
+    var weights = rawMetricPoints('weight'), heights = rawMetricPoints('height'), waists = rawMetricPoints('waist'), manualBmis = rawMetricPoints('bmiManual');
+    var fallbackHeight = p.height != null ? p.height : null;
+    var out = [];
+    dates.forEach(function (date) {
+      var w = interpolatedValue(weights, date);
+      var h = heights.length ? interpolatedValue(heights, date) : (fallbackHeight ? { value: fallbackHeight, actual: false } : null);
+      var wa = interpolatedValue(waists, date);
+      var man = interpolatedValue(manualBmis, date);
+      var bmi = null;
+      if (man && man.actual) bmi = K.round1(man.value);
+      else if (w && h && h.value > 0 && w.value > 0) bmi = K.round1(w.value / Math.pow(h.value / 100, 2));
+      else if (man) bmi = K.round1(man.value);
+      var val = K.bodyFatFromValues({ age: K.ageAt(date), sex: p.sex, height: h ? h.value : null, weight: w ? w.value : null, waist: wa ? wa.value : null, bmi: bmi }, method);
+      if (val != null) out.push({ id: 'bf-' + method + '-' + date, date: date, value: val, manual: false });
+    });
+    return out;
+  }
+
+  function bodyFatCombinedCard(rangeId) {
     var p = K.state.profile;
     var hasProfile = !!(p.birthDate && p.sex);
+    var inputPoints = bodyFatInputSeries(rangeId);
+    var series = [{ id: 'input', label: K.t('输入体脂率'), color: '#237A64', metric: 'bf-input', points: inputPoints }];
     var methods = [
-      { id: 'bmi', label: K.t('BMI 换算法'), color: '#3E7C78' },
+      { id: 'bmi', label: K.t('BMI 换算法'), color: '#2F6F9E' },
       { id: 'waist', label: K.t('腰围法'), color: '#B97A42' },
       { id: 'waistSlim', label: K.t('腰围瘦身公式'), color: '#8B6BAE' }
     ];
-    var series = methods.map(function (m) {
-      var pts = [];
-      K.state.records.forEach(function (r) {
-        if (!inTrendRange(r.date, rangeId)) return;
-        var v = K.estimateBodyFat(r, m.id);
-        if (v != null) pts.push({ id: r.id, date: r.date, value: v, manual: r.bodyFat != null });
-      });
-      return { id: m.id, label: m.label, color: m.color, metric: 'bf-' + m.id, points: pts };
-    });
-    var any = series.some(function (s) { return s.points.length; });
-    var legend = series.map(function (s) { return '<span><i style="background:' + s.color + '"></i>' + s.label + '</span>'; }).join('');
+    if (hasProfile) methods.forEach(function (m) { series.push({ id: m.id, label: m.label, color: m.color, metric: 'bf-' + m.id, points: bodyFatEstimateSeries(rangeId, m.id) }); });
+    var available = series.filter(function (s) { return s.points.length; });
+    var legend = series.map(function (s) { return '<span class="' + (s.points.length ? '' : 'is-unavailable') + '"><i style="background:' + s.color + '"></i>' + s.label + '</span>'; }).join('');
     var body;
-    if (!hasProfile) body = K.t('<div class="metric-empty">填写出生日期与性别后，可看到 BMI 换算法、腰围法、腰围瘦身公式三条体脂率估算曲线。</div>');
-    else if (!any) body = K.t('<div class="metric-empty">还需要体重、身高或腰围的测量数据，才能画出估算曲线。</div>');
-    else body = metricChartSvg(series, rangeId, K.t('体脂率估算曲线：') + series.map(function (s) { return s.label; }).join(', '));
-    return '<article class="card metric-chart-card" id="bodyFatEstimateCard">' +
-      '<div class="metric-chart-meta"><h2>' + K.t('体脂率估算 · 三种公式') + '</h2><span>' + (hasProfile ? K.t('已启用') : K.t('待填写资料')) + '</span></div>' +
-      '<p class="metric-card-note">' + K.t('体脂率估算仅作日常参考，不是医疗测量。自定义 BMI / 体脂率在对应日期优先；手动体脂率会同步作为三条曲线的点。') + '</p>' +
-      body + (any ? '<div class="metric-legend" id="bodyFatLegend">' + legend + '</div>' : '') +
+    if (!inputPoints.length && !hasProfile) body = K.t('<div class="metric-empty">填写出生日期与性别后，可查看 BMI 换算法、腰围法、腰围瘦身公式三条体脂率估算曲线；手动输入体脂率会单独成为第四条曲线。</div>');
+    else if (!available.length) body = K.t('<div class="metric-empty">还需要体重、身高或腰围的测量数据，才能画出估算曲线。</div>');
+    else body = metricChartSvg(available, rangeId, K.t('体脂率曲线与估算：') + series.map(function (s) { return s.label; }).join(', '));
+    var missing = '';
+    if (hasProfile && inputPoints.length) {
+      if (!series[1].points.length) missing += K.t(' BMI 换算法还需要体重或手动 BMI。');
+      if (!series[2].points.length) missing += K.t(' 腰围法和腰围瘦身公式还需要至少一条腰围记录（其余日期会动态估算）。');
+    }
+    return '<article class="card metric-chart-card" id="bodyFatEstimateCard" data-bodyfat-combined="1">' +
+      '<div class="metric-chart-meta"><h2>' + K.t('体脂率曲线与估算') + '</h2><span>' + (hasProfile ? K.t('已启用 ') + available.length + K.t(' 条曲线') : K.t('待填写资料')) + '</span></div>' +
+      K.t('<p class="metric-card-note">手动输入的体脂率单独成一条曲线；另外三条根据出生日期、性别与动态补全的身体数据估算。实心点为手动记录，小点为动态估算；结果仅作日常参考。</p>') +
+      body + '<div class="metric-legend" id="bodyFatLegend">' + legend + '</div>' + (missing ? '<p class="metric-card-note">' + missing + '</p>' : '') +
     '</article>';
   }
 
   function metricsPanelsHtml(rangeId) {
-    var cards = metricChartCard('height', rangeId) + metricChartCard('bmi', rangeId) + metricChartCard('waist', rangeId) + metricChartCard('bodyFat', rangeId) + bodyFatEstimateCard(rangeId);
+    var cards = metricChartCard('height', rangeId) + metricChartCard('bmi', rangeId) + metricChartCard('waist', rangeId) + bodyFatCombinedCard(rangeId);
     return '<section class="section" aria-labelledby="bodyMetricsTitle" id="bodyMetricsSection">' +
       '<div class="section-heading"><div><p class="eyebrow">BODY CURVES</p><h2 id="bodyMetricsTitle">' + K.t('身体指标曲线') + '</h2></div></div>' +
       cards +
-      '<p class="disclaimer">' + K.t('以上曲线来自你手动记录的数据；BMI 和三种体脂率估算仅作日常参考，不能替代专业医疗建议。') + '</p>' +
+      '<p class="disclaimer">' + K.t('实心点为手动记录，小点与连线为动态估算；BMI 和三种体脂率估算仅作日常参考，不能替代专业医疗建议。') + '</p>' +
     '</section>';
   }
 
@@ -382,7 +483,7 @@
     var latest = sum.latest;
     var insight = latest ? insightsHtml(K.bmiInfoForRecord(latest), latest.weight) : '';
     return '<div id="weightTrendArea">' + chartCardHtml(model, spec, selected ? selected.id : null) + K.t('<section class="section" aria-label="时段统计">') + statsTripleHtml(model) + '</section></div>' +
-      metricsPanelsHtml(spec.id) + insight;
+      insight + metricsPanelsHtml(spec.id);
   }
 
   function bindTrendBody() {
