@@ -385,6 +385,20 @@ check(denseHigh.confidence.improvement_hints.length === 0 && denseHigh.calibrati
 const lowSampling = E.estimate({ events: denseLedger.filter((m) => m.date >= '2026-12-27'), profile: adultMale, at: '2026-12-29', references: denseRefs.slice(0, 3) });
 check(lowSampling.confidence.sampling_quality === 'low' && lowSampling.confidence.level !== 'high' && lowSampling.confidence.improvement_hints.includes('measure_the_required_metrics_more_often_in_the_last_30_days'), 'reducing recent sampling to two dates lowers sampling quality and confidence, with the sampling hint shown');
 
+// ---------- Height is a formula input but not a confidence-rating input ----------
+const sparseHeightLedger = denseLedger.filter((m) => m.metric !== 'height' || m.id === 'dense-h-0');
+const sparseHeight = E.estimate({ events: sparseHeightLedger, profile: adultMale, at: '2026-12-29', references: denseRefs });
+check(sparseHeight.estimated && sparseHeight.inputs.height.source === 'carried_forward' && sparseHeight.confidence.level === 'high' && sparseHeight.confidence.data_completeness === 'high' && sparseHeight.confidence.data_freshness === 'high' && sparseHeight.confidence.sampling_quality === 'high' && sparseHeight.confidence.improvement_hints.length === 0, 'single old carried-forward height neither lowers confidence dimensions nor leaves height hints');
+const suspectHeight = E.appendFlag(denseLedger, 'dense-h-14', 'suspect', 'height measured at different posture');
+const suspectHeightEst = E.estimate({ events: suspectHeight.events, profile: adultMale, at: '2026-12-29', references: denseRefs });
+check(suspectHeightEst.quality_flags.some((f) => f.metric === 'height' && f.type === 'record_flagged_suspect') && suspectHeightEst.confidence.data_quality === 'high' && suspectHeightEst.confidence.level === 'high' && !suspectHeightEst.confidence.uncertainty_notes.includes('quality_flags_present'), 'suspect height remains visible as a quality flag but is excluded from confidence quality and notes');
+const suspectWaist = E.appendFlag(denseLedger, 'dense-w-14', 'suspect', 'waist measured over clothing');
+const suspectWaistEst = E.estimate({ events: suspectWaist.events, profile: adultMale, at: '2026-12-29', references: denseRefs });
+check(suspectWaistEst.confidence.data_quality === 'low' && suspectWaistEst.confidence.level === 'low', 'suspect waist still lowers confidence, so exclusion applies only to height');
+const noHeightLedger = denseLedger.filter((m) => m.metric !== 'height');
+const noHeightEst = E.estimate({ events: noHeightLedger, profile: adultMale, at: '2026-12-29', references: denseRefs });
+check(!noHeightEst.estimated && noHeightEst.bf_percent === null && noHeightEst.confidence.level === 'insufficient', 'height is still required to calculate; missing height refuses instead of producing a confidence rating');
+
 function round1(v) { return Math.round(v * 10) / 10; }
 
 console.log('\nRESULT passed=' + passed + ' failed=' + failures.length);
