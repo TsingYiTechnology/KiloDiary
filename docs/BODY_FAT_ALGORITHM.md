@@ -1,6 +1,6 @@
 # KiloDiary 体脂估算算法 v2
 
-状态：已在 main 的后续功能分支实现；按所有者确认设定 versionName 1.2.0 / versionCode 4，但尚未发布、未创建 tag/Release。算法版本为 kilo-bodyfat-2.0.0，公式族版本为 kilo-bf-formulas-2.0.0，参数集版本为 kilo-bf-params-2026-12-29-a（参数指纹见运行时 PARAM_HASH）。旧三公式函数原样保留以兼容旧 API；旧四线曲线已从趋势页移除，新版只显示 v2 曲线。本版同时收紧了可信度口径并移除各指标卡下方小字。
+状态：已于 2026-12-29 作为 [v1.2.0](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.2.0) 正式发布（versionName 1.2.0 / versionCode 4）。算法版本为 kilo-bodyfat-2.0.0，公式族版本为 kilo-bf-formulas-2.0.0，参数集版本为 kilo-bf-params-2026-12-29-a（参数指纹见运行时 PARAM_HASH）。旧三公式函数原样保留以兼容旧 API；旧四线曲线已从趋势页移除，新版只显示 v2 曲线。本版同时收紧了可信度口径并移除各指标卡下方小字。
 
 注意：本文所有阈值和权重是工程初值，用于回测与进一步研究，不是医学标准或已获临床验证的个人预测规则。
 
@@ -132,7 +132,7 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 - node scripts/bodyfat-integration-e2e.mjs：**42 项**，真实浏览器：旧记录迁移、独立存储备份、记录面板保存/编辑写入账本修订、同日再测 UI、旧卡消失、无卡片小字/legend/pills/新版异步时序推算标签、纯标题为「体脂率估算」、顶部体脂卡与首页体脂率显示 v2 的 23.7、数据点结构固定、15日连续曲线与4参考点、可信度从 low→moderate→high 的证据链、持久化、备份校验、英文 UI 无中文、状态令牌隔离、无 console 异常。
 - 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 **47**（新断言：37 个历史体重日+单个腰围/身高输入形成 21 点/1线连续 v2 曲线；顶部摘要改用估算；可见标签/小字消失）、反馈 64 = **641**；加 137 纯算法 + 42 集成 = **820 项**通过。无未捕获异常/console error。
 - 运行环境：Node 26；浏览器 Edge headless CDP :9222，本地 service 8765。Android 模拟器 E2E 本轮未重跑。
-- clean 构建成功：本轮算法预览 APK 为 124,370 字节，SHA-256 4E1B7F9D11207CAE9D46D44CB8DFDC128BC08FACC933BCBB223AE2D98D854388（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建目标版本为 1.2.0 / versionCode 4；构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未发布。
+- v1.2.0 正式发布：官方 clean `KiloDiary.apk` 为 124,370 字节，SHA-256 4B3A97AAA079B0889F70BAFF03E0B6A8E153B7B6C28585ACDD5D3FE98821EF02（v2 签名 / v3 签名校验通过，aapt2 核对 1.2.0 / versionCode 4）；已上传至 [GitHub Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.2.0)，同时提供 `SHA256SUMS-v1.2.0.txt`；`dist/KiloDiary.apk` 为同一官方安装包。
 
 ## 10. 科学局限与已知边界
 
@@ -149,7 +149,7 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 11. 当前质量阈值、时效上限、衰减常数、漂移上限是集中配置的工程初值（PARAMS），后续应通过真实回测校准，不能视为医学标准。
 12. 旧 v1 四线卡与旧曲线已从界面删除，旧三公式只保留函数层 API 兼容。API estimate/backtest 逐日严格因果、不读取目标日之后的数据；图表为与其他曲线一致而使用的插值补点仅用于展示（不写回账本、不作为校准可信度证据）。顶部/首页展示可用实际估算时优先该值，否则回退手动记录。用户实际设备数据没有完整验证集，不能声称已提升真实准确度。
 13. 参考点来自手工体脂记录（reported），并非所有都是实验室 / DEXA 级别的「可靠实测」；用户可以自行用 context 区隔多种设备/方法，目前 UI 默认单一上下文。
-14. 应用版本号已按所有者确认从 1.1.0 / versionCode 3 调整为 1.2.0 / versionCode 4；尚未发布、未创建 tag/Release。
+14. 应用版本号已按所有者确认从 1.1.0 / versionCode 3 调整为 1.2.0 / versionCode 4，并于 2026-12-29 正式发布为 [v1.2.0](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.2.0)。
 15. 可信度等级高不等于医学诊断或个人准确度保证；它只表示当前工程规则下数据较完整、较新、较密且校准证据一致。仍未产生有统计依据的个人预测区间。
 
 ## 11. 参数集中配置（摘要）

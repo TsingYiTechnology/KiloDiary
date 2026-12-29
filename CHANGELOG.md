@@ -4,7 +4,7 @@
 
 ## [1.2.0] - 2026-12-29
 
-**状态：功能分支上的未发布版本，versionName 1.2.0 / versionCode 4 已由所有者确认设定；尚未打 tag 或创建 GitHub Release，是否发布须由所有者明确确认。**
+**状态：已于 2026-12-29 发布为 [v1.2.0](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.2.0)。** 上一正式版：[1.1.0](#110---2026-12-28)。
 
 ### 新增
 
@@ -25,7 +25,7 @@
 - **移除小字与旧命名**：删除所有趋势指标卡下方说明、体脂卡的旧 `fat-note`、BMI 卡说明、section 免责声明、v2 图例（新版估算曲线/体脂实测参考点）以及「身高 · 实测」「腰围 · 推算」这类输入 pills；标题从「新版体脂估算」改为「体脂率估算」，删除「异步时序 v2」和可见的「新版/推算」字样。
 - **体脂可信度不再受身高影响**：身高仍参与公式计算（缺失或不稳定时仍会无法估算），但可信度评级只看当前公式其余必需指标（成年男性仅腰围；成年女性腰围+体重）。身高只有一条旧记录、近期少测或被标 suspect，均不再使 data_completeness / data_freshness / data_quality / sampling_quality 与总体 level 降级；相关质量标记仍保留在 quality_flags/warnings。顺带修正 suspect 标记会错误复制到其他指标 flags 的问题。
 - **体脂估算成为主显示**：趋势页顶部「身体指标」的体脂率卡（`.fat-card`）和首页「身体数据」体脂卡（`[data-bodyfat-source]`）优先显示 `K.bodyFatAssessment(today)` 的 v2 估算值与可信度；没有可用估算时回退显示手动体脂记录。趋势曲线中当天实际估算存在时使用它，保证最新点与摘要一致。
-- versionName / versionCode 按所有者确认更新为 **1.2.0 / 4**；未创建新 tag/Release；已发布 v1.1.0 的 APK 哈希不变。本轮改动只在功能分支，不取代任何已发布产物。
+- versionName / versionCode 按所有者确认更新为 **1.2.0 / 4**，并已作为 `v1.2.0` 正式发布；`v1.1.0` 的官方资产与哈希保持不变。
 
 ### 测试
 
@@ -33,7 +33,7 @@
 - `node scripts/bodyfat-integration-e2e.mjs`：**42 项真实 Edge 浏览器集成测试**全通过（新增：37 个历史体重日 + 单个腰围/身高输入也能连成 21 点/1 条线的 v2 插值补点曲线；顶部体脂卡和首页体脂率都显示 v2 的 23.7；新版/异步时序 v2/推算与 legend/pills 等标签消失；可信度 low→moderate→high 证据链）。
 - 原有七组浏览器 E2E 全量回归 251 + 41 + 108 + 97 + 33 + **47** + 64 = **641** 全通过（metrics 改写旧四线卡断言为 v2-only，并新增插值 v2 连续曲线/摘要采用估算/标签清除断言）；加上 137 纯算法 + 42 浏览器集成，共 **820 项**通过。无未捕获异常/console error。Android 模拟器 E2E 本轮未重跑。
 - 详细设计、参数、API、验证和科学局限见 [docs/BODY_FAT_ALGORITHM.md](docs/BODY_FAT_ALGORITHM.md)。
-- clean 构建验证通过：本地算法预览 APK 124,370 字节，SHA-256 4E1B7F9D11207CAE9D46D44CB8DFDC128BC08FACC933BCBB223AE2D98D854388；apksigner v2/v3 通过。预览仅存 .work，未作 GitHub 资产；dist 中已发布 v1.1.0 官方 APK 保持原哈希 718740…；功能分支 build 为 1.2.0 / versionCode 4，尚未发布。
+- clean 构建与发布验证通过：官方 `KiloDiary.apk` 为 124,370 字节，SHA-256 `4B3A97AAA079B0889F70BAFF03E0B6A8E153B7B6C28585ACDD5D3FE98821EF02`；apksigner v2/v3 通过，aapt2 核对 `1.2.0 / versionCode 4`。已上传到 [v1.2.0 Release](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.2.0)，同时提供 `SHA256SUMS-v1.2.0.txt`；`dist/KiloDiary.apk` 为同一官方 clean 安装包。
 
 ### 已知边界
 
