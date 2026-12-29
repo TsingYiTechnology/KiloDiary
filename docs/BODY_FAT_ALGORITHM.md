@@ -1,6 +1,6 @@
 # KiloDiary 体脂估算算法 v2
 
-状态：已在 main 的后续功能分支实现，未发布新版本、未修改 versionName / versionCode。算法版本为 kilo-bodyfat-2.0.0，公式族版本为 kilo-bf-formulas-2.0.0，参数集版本为 kilo-bf-params-2026-12-29-a（参数指纹见运行时 PARAM_HASH）。旧版三公式与旧四线曲线保留为 v1 对照，不删除、不覆盖。
+状态：已在 main 的后续功能分支实现，未发布新版本、未修改 versionName / versionCode。算法版本为 kilo-bodyfat-2.0.0，公式族版本为 kilo-bf-formulas-2.0.0，参数集版本为 kilo-bf-params-2026-12-29-a（参数指纹见运行时 PARAM_HASH）。旧三公式函数原样保留以兼容旧 API；旧四线曲线已从趋势页移除，新版只显示 v2 曲线。本版同时收紧了可信度口径并移除各指标卡下方小字。
 
 注意：本文所有阈值和权重是工程初值，用于回测与进一步研究，不是医学标准或已获临床验证的个人预测规则。
 
@@ -10,7 +10,7 @@
 - 原 state.records 是「每天一条、同日覆盖、编辑可变」的日记录；bodyFat、BMI、身高、腰围混在同一条里。它不能满足独立指标时间戳、同日多测、原始记录不可变。
 - 原体脂实现只有 K.bodyFatFromValues 的三种 v1 公式：BMI 换算法、腰围法、腰围瘦身公式。原仓库和分支中没有需求列出的 rfmp_12_14 / rfm_15_17 / transition_17 / adult_male / adult_female 标识或实现，因此本轮将其作为新的公式族实现，未冒称它们是旧代码。
 - 原趋势页用全部记录做双向插值补点，没有未来数据边界、个体校准、可信度或算法版本。
-- 原「体脂率曲线与估算」卡（bodyFatEstimateCard）继续保留，明确标注为旧算法 v1 的回顾性曲线；上方/下方新增独立「新版体脂估算」卡（bodyFatV2Card）使用本引擎。
+- 原「体脂率曲线与估算」卡（bodyFatEstimateCard）与旧三公式/手动四条曲线已从趋势页删除。页面只保留新版「新版体脂估算」卡（bodyFatV2Card）：`#bodyFatV2Chart` 按日重放 v2 估算（仅用各目标日及以前的数据），实心点为实测体脂参考，小点为 v2 估算，数据点带 data-confidence / data-formula / data-input-state。旧 bodyfatInputSeries / bodyFatEstimateSeries / bodyFatCombinedCard 不再存在。所有趋势指标卡下方的小字说明、体脂质量提醒和 section 免责声明已移除。
 
 ## 2. 三层数据
 
@@ -73,7 +73,7 @@ metric 仅允许 height / waist / weight；value 验证：体重 30–300 kg、�
 
 公式原始输出/结果受 [3,75] 生理保护边界限制；超出时会 clamped=true / warnings，并保留 raw_bf_unrounded 供审计。身高完全无记录时可选 profile.height 作为 profile_baseline，明确标记 estimated=true、quality=profile_input，不算实测。
 
-使用旧三公式（BMI 换算法、腰围法、腰围瘦身公式）的 K.bodyFatFromValues / K.estimateBodyFat 未改，仍供旧 v1 曲线使用。
+使用旧三公式（BMI 换算法、腰围法、腰围瘦身公式）的 K.bodyFatFromValues / K.estimateBodyFat 未改，只保留函数级 API 兼容；趋势页不再调用或渲染旧曲线。
 
 ## 5. 个体校准
 
@@ -90,7 +90,20 @@ metric 仅允许 height / waist / weight；value 验证：体重 30–300 kg、�
 
 ## 6. 可信度与质量
 
-estimate 返回 confidence：level、data_completeness、data_freshness、data_quality、formula_applicability、calibration_quality、sampling_quality、uncertainty_notes；不生成个人 CI，不用公式 RMSE 冒充个体预测区间。没有足够统计依据时只给定性等级和 notes。
+estimate 返回 confidence：level、data_completeness、data_freshness、data_quality、formula_applicability、calibration_quality、sampling_quality、uncertainty_notes、improvement_hints；不生成个人 CI，不用公式 RMSE 冒充个体预测区间。没有足够统计依据时只给定性等级和 notes。
+
+总体 level 是严格合成，不是宣传性评分。先取 completeness、freshness、quality、applicability、sampling_quality 的最低档；未启用全局校准时总体最高只到 moderate-lower cap（cap moderate）；启用全局校准后还会同时受 calibration_quality 限制；存在 carried_forward 推算时最高只到 low；任何输入缺失或 formula 不适用时 insufficient。
+
+- completeness：必需输入当天实测为 high，存在推算为 moderate，缺必需输入为 insufficient。
+- freshness：取当前公式所有必需指标中最低的时效等级；过期不补。
+- quality：有相关质量 flags 为 low；有 outlier_flagged/suspect 输入为 moderate；无异常为 high。
+- sampling_quality：只看当前公式实际必需的指标，在目标日前最近 30 天至少有 8 个不同测量日为 high、4–7 个为 moderate、更少为 low。成年男性公式不要求体重，因此体重记录再多也不能抬高其采样质量。
+- calibration_quality：只有 global 启用才有意义；normalized MAD≤1.5 个百分点为 high，否则 moderate；未启用为 insufficient。
+- formula_applicability：成人公式 high，青少年及过渡年龄公式 moderate（无论数据多少都不能通过这条提高，需外部验证）。
+
+当前 `improvement_hints` 给界面/API 的代码包括：complete_missing_required_inputs、measure_required_inputs_on_target_day、add_more_recent_measurements、measure_the_required_metrics_more_often_in_the_last_30_days、review_quality_flags_and_measurement_conditions、add_at_least_three_reference_dates_in_same_formula_and_context、use_consistent_references_same_conditions_and_formula、reduce_reference_bias_variation_for_better_calibration_confidence、add_more_reference_dates_for_local_adjustment、youth_or_transition_formula_needs_external_validation。按用户最新要求，这些提示不在卡片下方显示，只作为引擎与后续 UI 可用的数据。
+
+实际把可信度提高到 high 的路径：当天实测公式全部必需指标；按指标时效维护近期记录（不把过期实测当当天）；近 30 天每个必需指标至少 8 个测量日；在同一公式年龄阶段、同一测量方式下至少有 3 个不同日期的体脂参考点，偏差方向≥75% 一致、归一化 MAD≤3、全局偏差在±5以内；如有至少2个局部参考点则局部也可用，且参考偏差归一化 MAD≤1.5 才能得到 high 的 calibration_quality；同时避免质量 flags。同日多测只算一个日期单位，不能靠同一天重复读数拉高 sampling 或校准。青少年/过渡公式的公式适用性仍只能是 moderate。
 
 指标质量检测 detectQuality 只标记不删除：同日离散（within_day_dispersion）、短时体重/腰围大变化、身高短时不合理变化、疑似重复录入、用户 suspect 标记。检测基于中位数/MAD/变化率/时间间隔，阈值是工程启发式，不应理解为原记录一定错误；真实波动、测量条件变化与录入错误不能仅凭偏离趋势区分。flags 包含 issue 与对应原始事件 ids。
 
@@ -98,7 +111,7 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 
 - estimate 的返回包含 algorithm_version、formula_version、parameter_version、parameter_hash、formula_id、raw_bf_percent、bf_percent、calibration 状态、inputs 的原始 source/time/age_days/ids、time_series、confidence、warnings、used_record_ids、quality_flags。目标时间用 estimated_at 标注。
 - backtest({events, profile, references}) 是按日期排序的滚动起点验证：每个后续参考点仅拿它之前的参考点做校准，重新调用 estimate；不随机拆分。输出 all、before_calibration、after_calibration（MAE、RMSE、mean_bias、n）、calibration_delta、按 formula/input_state/age_band/freshness/sampling 的分组误差，以及每行 actual/predicted/raw/error。空样本返回 null，不伪造零误差。
-- 同一批历史数据可用 backtest 或 estimate 比较未校准 vs 校准；旧 v1 曲线/旧三公式与新 v2 同屏保留用于软件版本对比。没有旧版本落盘预测记录（旧版本没有此功能），本轮不宣称有临床回测改善，只有回测工具与工程测试夹具。
+- 同一批历史数据可用 backtest 或 estimate 比较未校准 vs 校准；旧三公式只在函数层可做数值对照，旧曲线不再显示，不是与 v2 同屏。没有旧版本落盘预测记录（旧版本没有此功能），本轮不宣称有临床回测改善，只有回测工具与工程测试夹具。
 
 ## 8. API 与运行入口
 
@@ -111,15 +124,15 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 - estimate({events, profile, at, references, options})，options 可含 calibrate:false、calibrationContext
 - backtest({events, profile, references})、compareBacktests(a,b)、detectQuality(...)
 
-应用接入：K.measurements 是账本事件数组；K.bodyFatReferences() 从日记录的 manual bodyFat 生成 reported 参考点；K.bodyFatAssessment(atDate) 调用 estimate；K.appendRecordMeasurements(record) / K.syncRecordMeasurements(record,before) / K.retractRecordMeasurements(id) 负责任日记录到账本的追加修订。trend.js 的 #bodyFatV2Card 显示当前日期的 estimated、可信度、各输入 source 与校准参考数；没有足够数据时显示拒绝估算，不显示假数字。
+应用接入：K.measurements 是账本事件数组；K.bodyFatReferences() 从日记录的 manual bodyFat 生成 reported 参考点；K.bodyFatAssessment(atDate) 调用 estimate；K.appendRecordMeasurements(record) / K.syncRecordMeasurements(record,before) / K.retractRecordMeasurements(id) 负责任日记录到账本的追加修订。trend.js 的 #bodyFatV2Card 显示当前日期的 estimated、可信度、各输入 source、校准参考数与 #bodyFatV2Chart 的 v2 曲线；曲线按日期循环调用 estimate，每个历史日期只使用该日期及之前的数据，遇无估算的日期断线。没有足够数据时显示拒绝估算，不显示假数字。所有趋势指标卡下方的小字已移除；可作为无障碍标签的 aria 仍保留。
 
 ## 9. 验证与复现
 
-- node scripts/bodyfat-engine-test.mjs：125 项，公式边界/年龄修正/17–18 过渡、账本不可变、三指标异步、同日中位数/离群、独立时效、受控外推、7/30/90 窗口、派生特征、校准条件/高频权重/局部 PCHIP/衰减、参考点硬约束/上下文隔离、防未来泄漏、滚动回测、质量与版本契约。
-- node scripts/bodyfat-integration-e2e.mjs：35 项，真实浏览器：旧记录迁移、独立存储备份、记录面板保存/编辑写入账本修订、同日再测 UI、新版卡、持久化、备份校验、英文 UI 无中文、状态令牌隔离、无 console 异常；另验证主记录再编辑不会误改同日额外测量、删除只追加 retraction 且撤销恢复全部四个 active 测量。
-- 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 45、反馈 64 = 639；加新测试共 799 项。
+- node scripts/bodyfat-engine-test.mjs：**133 项**，公式边界/年龄修正/17–18 过渡、账本不可变、三指标异步、同日中位数/离群、独立时效、受控外推、7/30/90 窗口、派生特征、校准条件/高频权重/局部 PCHIP/衰减、参考点硬约束/上下文隔离、防未来泄漏、滚动回测、质量与版本契约；以及采样只计公式必需指标、单日 low 不虚高、无校准封顶 moderate、采样+校准一致才 high、hints 完整、global_clamped 不因浮点误报。
+- node scripts/bodyfat-integration-e2e.mjs：**41 项**，真实浏览器：旧记录迁移、独立存储备份、记录面板保存/编辑写入账本修订、同日再测 UI、旧卡消失、无卡片小字、新版卡显示 #bodyFatV2Chart 的15个日期点/1条线、4个实心实测参考点、单日 low → 15日 moderate → 四参考点后 high 的证据链、持久化、备份校验、英文 UI 无中文、状态令牌隔离、无 console 异常；另验证主记录再编辑不会误改同日额外测量、删除只追加 retraction 且撤销恢复全部四个 active 测量。
+- 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 **44**（旧四线断言改写为 v2-only）、反馈 64 = **638**；加 133 纯算法 + 41 集成 = **812 项**通过。无未捕获异常/console error。
 - 运行环境：Node 26；浏览器 Edge headless CDP :9222，本地 service 8765。Android 模拟器 E2E 本轮未重跑。
-- clean 构建成功：本轮算法预览 APK 为 124,371 字节，SHA-256 FFF98F5EF7856714F9FD8A8BAF0AF843C4E9B0387EBDF74523E862179804685A（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未改版本号、未发布。
+- clean 构建成功：本轮算法预览 APK 为 124,371 字节，SHA-256 93E8507E8733C97995E65BE475B74E2599A59A1C53F39223495466A0366157C0（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未改版本号、未发布。
 
 ## 10. 科学局限与已知边界
 
@@ -134,9 +147,10 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 9. 缺少适用公式时拒绝或给 insufficient；女性成人缺体重不启用 base2-only 替代，不通过 BMI 反推腰围。
 10. 不确定性信息不足以支持精确区间时只给定性等级/notes，不输出虚假 CI。
 11. 当前质量阈值、时效上限、衰减常数、漂移上限是集中配置的工程初值（PARAMS），后续应通过真实回测校准，不能视为医学标准。
-12. 旧 v1 四线卡保留的是回顾性双向补点，仅用于历史对照；不能拿它当作新版防泄漏估算。新版卡不读取未来数据；回测与 estimate 校验了该边界。用户实际设备数据没有完整验证集，不能声称已提升真实准确度。
+12. 旧 v1 四线卡与旧曲线已从界面删除，旧三公式只保留函数层 API 兼容。新版 v2 曲线逐日重放且不读取目标日之后的数据；回测与 estimate 校验该边界。用户实际设备数据没有完整验证集，不能声称已提升真实准确度。
 13. 参考点来自手工体脂记录（reported），并非所有都是实验室 / DEXA 级别的「可靠实测」；用户可以自行用 context 区隔多种设备/方法，目前 UI 默认单一上下文。
 14. 应用版本号未变（1.1.0 / versionCode 3），本轮算法升级尚未经所有者确认发布新版本或 tag。
+15. 可信度等级高不等于医学诊断或个人准确度保证；它只表示当前工程规则下数据较完整、较新、较密且校准证据一致。仍未产生有统计依据的个人预测区间。
 
 ## 11. 参数集中配置（摘要）
 
