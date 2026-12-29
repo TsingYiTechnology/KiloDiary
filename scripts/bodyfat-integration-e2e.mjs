@@ -65,11 +65,12 @@ let afterAdd = await ev(() => {
 check(afterAdd.rec && afterAdd.rec.weight === 70 && afterAdd.rec.waist === 80 && afterAdd.rec.height === 175 && afterAdd.rec.bodyFat === null, 'actual record form saves all three body metrics with manual body fat left blank');
 check(afterAdd.ledger.length === 3 && afterAdd.ledger.every((m) => m.source === 'manual' && m.recordId === afterAdd.rec.id), 'record save creates one independent manual measurement per metric, linked to its record');
 check(afterAdd.active.length === 3 && afterAdd.active.some((m) => m.metric === 'weight' && m.value === 70) && afterAdd.active.some((m) => m.metric === 'waist' && m.value === 80), 'new measurements are active with their original values');
-check(afterAdd.e.estimated && afterAdd.e.formula === 'adult_male' && afterAdd.e.bf === 23.7 && afterAdd.e.state === 'A' && afterAdd.e.refs === 0 && afterAdd.e.conf === 'moderate', 'same-day complete inputs produce adult male new-algorithm estimate 23.7 with no calibration references');
+check(afterAdd.e.estimated && afterAdd.e.formula === 'adult_male' && afterAdd.e.bf === 23.7 && afterAdd.e.state === 'A' && afterAdd.e.refs === 0 && afterAdd.e.conf === 'low', 'one-day complete inputs produce adult male estimate 23.7 but overall confidence is low because sampling density and calibration evidence are insufficient');
 await click('.tab[data-tab=trend]'); await waitFor(() => !!document.querySelector('#bodyFatV2Card')); await sleep(200);
-let card = await ev(() => { const el = document.querySelector('#bodyFatV2Card'); return { text: el.innerText.replace(/\s+/g, ' ').trim(), formula: el.getAttribute('data-formula'), confidence: el.getAttribute('data-confidence'), v: el.querySelector('.bf-v2-headline strong') && el.querySelector('.bf-v2-headline strong').textContent, old: !!document.querySelector('#bodyFatEstimateCard'), oldLines: document.querySelectorAll('#bodyFatEstimateCard .mline').length }; });
+let card = await ev(() => { const el = document.querySelector('#bodyFatV2Card'); return { text: el.innerText.replace(/\s+/g, ' ').trim(), formula: el.getAttribute('data-formula'), confidence: el.getAttribute('data-confidence'), v: el.querySelector('.bf-v2-headline strong') && el.querySelector('.bf-v2-headline strong').textContent, old: !!document.querySelector('#bodyFatEstimateCard'), chartDots: document.querySelectorAll('#bodyFatV2Chart .mdot').length, chartLines: document.querySelectorAll('#bodyFatV2Chart .mline').length, smallText: document.querySelectorAll('#bodyMetricsSection .metric-card-note, #bodyMetricsSection .disclaimer, #bodyMetricsSection .bf-confidence-hints').length }; });
 check(card.formula === 'adult_male' && card.v === '23.7' && card.text.includes('新版体脂估算') && card.text.includes('实测'), 'trend page renders independent v2 estimate card with formula/value and measured input tags');
-check(card.old, 'existing v1 body-fat card remains present for replay/comparison alongside the new estimator');
+check(!card.old && card.chartDots === 1 && card.chartLines === 0, 'legacy four-line card is gone; v2 card shows one measured chart point when only one date exists');
+check(card.smallText === 0, 'no explanatory small text below any metric card remains');
 
 /* UI edit adds correction events, never overwrites original raw measurement */
 await ev(() => { const K = window.Kilo; K.openRecordSheet({ recordId: K.state.records[0].id }); return true; }); await sleep(200);
@@ -136,6 +137,35 @@ check(!en.cjk && en.t.includes('New body-fat estimate') && en.t.includes('Confid
 await ev(() => { localStorage.removeItem('kilodiary.state.v1'); location.reload(); return true; }); await new Promise((r) => cdp.once('Page.loadEventFired').then(() => r())); await waitBoot();
 let reset = await ev(() => { const K = window.Kilo; return { records: K.state.records.length, ledger: K.measurements.length, extra: K.measurements.some((m) => m.value === 72.4), legacy: K.measurements.every((m) => m.source === 'legacy_daily_record') }; });
 check(reset.records === 37 && !reset.extra && reset.legacy && reset.ledger === reset.records, 'state-token mismatch discards stale ledger and re-migrates fresh demo measurements, no cross-state leakage');
+
+/* Real v2 chart: 15 recent measurement dates produce a curve; consistent references raise confidence from moderate to high */
+await ev(() => {
+  const K = window.Kilo; const today = K.todayKey(); const dates = [];
+  for (let i = 0; i < 15; i++) dates.push(K.addDays(today, -28 + i * 2));
+  K.state.language = 'zh'; K.state.records = []; K.measurements = [];
+  K.state.profile = { goal: 58, height: 175, birthDate: '1990-01-01', sex: 'male' }; K.state.sample = false; K.state.setupDone = true;
+  const recs = dates.map((date, i) => ({ id: 'curve-' + i, date: date, weight: 70 - i * 0.1, bodyFat: null, height: 175, waist: 80 - i * 0.2, bmiManual: null, time: '08:00', slot: 'morning', tags: [], note: '' }));
+  K.state.records = recs; recs.forEach((rec) => K.appendRecordMeasurements(rec));
+  K.ui.trendRange = '30d'; K.persist(); K.renderAll(); document.querySelector('.tab[data-tab=trend]').click(); return true;
+}); await sleep(600);
+let curve = await ev(() => {
+  const K = window.Kilo; const pts = Array.from(document.querySelectorAll('#bodyFatV2Chart .mdot')); const a = K.bodyFatAssessment(K.todayKey());
+  return { old: !!document.querySelector('#bodyFatEstimateCard'), dots: pts.length, lines: document.querySelectorAll('#bodyFatV2Chart .mline').length, formulas: Array.from(new Set(pts.map((p) => p.getAttribute('data-formula')))), confs: Array.from(new Set(pts.map((p) => p.getAttribute('data-confidence')))), todayConf: (function () { const el = Array.from(pts).find((q) => q.getAttribute('data-date') === K.todayKey()); return el && el.getAttribute('data-confidence'); })(), today: !!document.querySelector('#bodyFatV2Chart .mdot[data-date="' + K.todayKey() + '"]'), level: a.confidence.level, sampling: a.confidence.sampling_quality, hints: a.confidence.improvement_hints, smallText: document.querySelectorAll('#bodyMetricsSection .metric-card-note, #bodyMetricsSection .disclaimer, #bodyMetricsSection .bf-confidence-hints').length };
+});
+check(!curve.old && curve.dots === 15 && curve.lines === 1 && curve.today, 'v2 renders a real continuous curve with 15 daily-replayed points and today included; old v1 curve is gone');
+check(curve.formulas.join(',') === 'adult_male' && curve.confs.includes('low') && curve.confs.includes('moderate') && curve.todayConf === 'moderate' && curve.sampling === 'high' && curve.level === 'moderate' && curve.hints.includes('add_at_least_three_reference_dates_in_same_formula_and_context') && !curve.hints.includes('measure_the_required_metrics_more_often_in_the_last_30_days'), '15-day history honestly marks early sparse points low and today moderate; without calibration only the reference-date hint remains');
+check(curve.smallText === 0, 'no explanatory small text is shown below or inside v2 chart labels');
+await ev(() => {
+  const K = window.Kilo;
+  K.state.records.forEach((rec, i) => { if ([0, 4, 8, 12].indexOf(i) === -1) return; const raw = K.BodyFat.formulaValue('adult_male', { sex: 'male', ageYears: K.BodyFat.ageInfo('1990-01-01', rec.date).ageYears, height: rec.height, waist: rec.waist, weight: rec.weight }).value; rec.bodyFat = Math.round((raw + 2) * 10) / 10; });
+  K.persist(); K.renderAll(); return true;
+}); await sleep(600);
+let high = await ev(() => {
+  const K = window.Kilo; const a = K.bodyFatAssessment(K.todayKey()); const el = document.querySelector('#bodyFatV2Chart .mdot[data-date="' + K.todayKey() + '"]');
+  return { level: a.confidence.level, sampling: a.confidence.sampling_quality, calQuality: a.confidence.calibration_quality, global: a.calibration.global_enabled, local: a.calibration.local_enabled, refs: a.calibration.reference_count, hints: a.confidence.improvement_hints, pointConf: el && el.getAttribute('data-confidence'), manual: el && el.getAttribute('data-manual'), dots: document.querySelectorAll('#bodyFatV2Chart .mdot').length, manualDots: document.querySelectorAll('#bodyFatV2Chart .mdot[data-manual="1"]').length, lines: document.querySelectorAll('#bodyFatV2Chart .mline').length };
+});
+check(high.level === 'high' && high.sampling === 'high' && high.calQuality === 'high' && high.global && high.local && high.refs === 4, 'four consistent prior reference dates plus dense recent measurements raise overall confidence to high only through global+local calibration and high sampling');
+check(high.hints.length === 0 && high.pointConf === 'high' && high.manual === null && high.dots === 15 && high.manualDots === 4 && high.lines === 1, 'v2 curve still shows 15 points and one line after calibration; 4 measured references are solid and today is a high-confidence estimated point');
 
 console.log('BROWSER_ERRORS ' + (errors.length ? JSON.stringify(errors) : 'none'));
 check(errors.length === 0, 'no uncaught page exceptions or console errors in body-fat integration flow');

@@ -358,6 +358,33 @@ check(Array.isArray(ex.confidence.uncertainty_notes) && ex.confidence.uncertaint
 check(ex.time_series.daily_aggregation === 'median' && ex.time_series.trend_method.length > 0 && ex.time_series.windows['30'].weight, 'successful output includes daily aggregation, trend method and windows');
 check(E.compareBacktests(bt, btChanged).a === E.VERSION && E.compareBacktests(bt, btChanged).after === btChanged.all, 'same-data backtest reports can be compared by algorithm version');
 
+// ---------- Confidence now must honor sampling, calibration quality and actionable hints ----------
+check(ex.confidence.sampling_quality === 'low' && ex.confidence.level === 'low', 'single-day complete measured inputs are not overstated: low sampling keeps overall confidence low');
+check(ex.confidence.improvement_hints.includes('measure_the_required_metrics_more_often_in_the_last_30_days') && ex.confidence.improvement_hints.includes('add_at_least_three_reference_dates_in_same_formula_and_context'), 'confidence exposes actionable hints for sparse sampling and missing calibration');
+check(!consistent.calibration.global_clamped, 'a small in-range weighted median is not flagged as clamped because of floating-point rounding');
+
+let denseLedger = [];
+for (let i = 0; i < 15; i++) {
+  const date = new Date(Date.UTC(2026, 11, 1) + i * 2 * 86400000).toISOString().slice(0, 10);
+  denseLedger = mk(denseLedger, 'height', 175, date, '08:00', 'dense-h-' + i);
+  denseLedger = mk(denseLedger, 'waist', 80 - i * 0.2, date, '08:02', 'dense-w-' + i);
+  denseLedger = mk(denseLedger, 'weight', 70 - i * 0.1, date, '08:04', 'dense-p-' + i);
+}
+const denseNoRef = E.estimate({ events: denseLedger, profile: adultMale, at: '2026-12-29' });
+check(denseNoRef.confidence.sampling_quality === 'high' && denseNoRef.confidence.data_completeness === 'high' && denseNoRef.confidence.level === 'moderate', 'high 30-day sampling removes the sampling hint but no calibration caps overall confidence at moderate');
+check(!denseNoRef.confidence.improvement_hints.includes('measure_the_required_metrics_more_often_in_the_last_30_days') && denseNoRef.confidence.improvement_hints.includes('add_at_least_three_reference_dates_in_same_formula_and_context'), 'sampling hint disappears when the required metrics are measured frequently enough');
+let denseRefs = [];
+for (const i of [0, 4, 8, 12]) {
+  const date = new Date(Date.UTC(2026, 11, 1) + i * 2 * 86400000).toISOString().slice(0, 10);
+  const raw = E.formulaValue('adult_male', { sex: 'male', ageYears: E.ageInfo('1990-01-01', date).ageYears, height: 175, waist: 80 - i * 0.2, weight: 70 - i * 0.1 }).value;
+  denseRefs.push({ id: 'dense-ref-' + i, date, value: Math.round((raw + 2) * 10) / 10, context: 'user_consistent' });
+}
+const denseHigh = E.estimate({ events: denseLedger, profile: adultMale, at: '2026-12-29', references: denseRefs });
+check(denseHigh.confidence.level === 'high' && denseHigh.confidence.sampling_quality === 'high' && denseHigh.confidence.calibration_quality === 'high', 'high confidence requires recent dense sampling AND consistent prior calibration, not a label upgrade');
+check(denseHigh.confidence.improvement_hints.length === 0 && denseHigh.calibration.global_enabled && denseHigh.calibration.local_enabled, 'when evidence satisfies all current gates there are no remaining data-action hints');
+const lowSampling = E.estimate({ events: denseLedger.filter((m) => m.date >= '2026-12-27'), profile: adultMale, at: '2026-12-29', references: denseRefs.slice(0, 3) });
+check(lowSampling.confidence.sampling_quality === 'low' && lowSampling.confidence.level !== 'high' && lowSampling.confidence.improvement_hints.includes('measure_the_required_metrics_more_often_in_the_last_30_days'), 'reducing recent sampling to two dates lowers sampling quality and confidence, with the sampling hint shown');
+
 function round1(v) { return Math.round(v * 10) / 10; }
 
 console.log('\nRESULT passed=' + passed + ' failed=' + failures.length);
