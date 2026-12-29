@@ -85,6 +85,9 @@
     if (formulaId === 'adult_male' || formulaId === 'rfm_15_17' || formulaId === 'rfmp_12_14') return ['age', 'sex', 'height', 'waist'];
     return [];
   }
+  function confidenceRequiredInputs(formulaId, sex) {
+    return requiredInputs(formulaId, sex).filter(function (m) { return m !== 'age' && m !== 'sex' && m !== 'height'; });
+  }
   function formulaForAge(info, sex) {
     if (!info || (sex !== 'male' && sex !== 'female')) return null;
     var a = info.ageYears;
@@ -522,21 +525,22 @@
   function freshnessRank(g) { return g === 'high' ? 3 : g === 'moderate' ? 2 : g === 'low' ? 1 : 0; }
   function buildConfidence(result, formulaId, inputs, age, calibration, flags, sampling) {
     var available = formulaId ? availabilityFromInputs(inputs, formulaId, age, result.sex) : { level: 'D', missing: [], estimated: [] };
+    var confidenceInputs = formulaId ? confidenceRequiredInputs(formulaId, result.sex) : [];
     var completeness = 'insufficient';
     if (formulaId) {
-      var req = requiredInputs(formulaId, result.sex).filter(function (r) { return r !== 'age' && r !== 'sex'; });
-      var absent = req.filter(function (m) { return !inputs[m] || inputs[m].value == null; });
+      var absent = confidenceInputs.filter(function (m) { return !inputs[m] || inputs[m].value == null; });
       if (absent.length) completeness = 'insufficient';
-      else if (available.estimated.length) completeness = 'moderate';
+      else if (confidenceInputs.some(function (m) { return inputs[m].estimated; })) completeness = 'moderate';
       else completeness = 'high';
     }
     var fresh = 'insufficient';
     if (formulaId) {
-      var req2 = requiredInputs(formulaId, result.sex).filter(function (r) { return r !== 'age' && r !== 'sex'; });
-      var grades = req2.map(function (m) { return inputs[m] ? inputs[m].freshness || 'insufficient' : 'insufficient'; });
-      fresh = grades.reduce(gradeMin, 'high');
+      var grades = confidenceInputs.map(function (m) { return inputs[m] ? inputs[m].freshness || 'insufficient' : 'insufficient'; });
+      fresh = grades.length ? grades.reduce(gradeMin, 'high') : 'high';
     }
-    var quality = flags.length ? 'low' : (Object.keys(inputs).some(function (m) { return inputs[m].quality === 'outlier_flagged' || inputs[m].quality === 'suspect'; }) ? 'moderate' : 'high');
+    var confidenceFlag = function (f) { return !f.metric || confidenceInputs.indexOf(f.metric) >= 0; };
+    var confidenceFlags = (flags || []).filter(confidenceFlag);
+    var quality = confidenceFlags.length ? 'low' : (confidenceInputs.some(function (m) { return inputs[m] && (inputs[m].quality === 'outlier_flagged' || inputs[m].quality === 'suspect'); }) ? 'moderate' : 'high');
     var applicability = !formulaId ? 'insufficient' : (formulaId === 'transition_17' || formulaId === 'rfm_15_17' || formulaId === 'rfmp_12_14') ? 'moderate' : 'high';
     var calibrationQuality = calibration && calibration.global_enabled ? (calibration.consistency && calibration.consistency.normalized_mad != null && calibration.consistency.normalized_mad <= 1.5 ? 'high' : 'moderate') : 'insufficient';
     var overall = 'high';
@@ -544,7 +548,7 @@
     if (formulaId) overall = gradeMin(overall, sampling || 'low');
     if (!calibration || !calibration.global_enabled) overall = gradeMin(overall, 'moderate');
     else overall = gradeMin(overall, calibrationQuality);
-    if (available.estimated.length && available.estimated.some(function (m) { return inputs[m].source === 'carried_forward'; })) overall = gradeMin(overall, 'low');
+    if (confidenceInputs.some(function (m) { return inputs[m] && inputs[m].source === 'carried_forward'; })) overall = gradeMin(overall, 'low');
     if (!result.estimated) overall = 'insufficient';
     var hints = [];
     if (completeness === 'insufficient') hints.push('complete_missing_required_inputs');
@@ -566,8 +570,8 @@
     if (formulaId === 'rfmp_12_14' || formulaId === 'rfm_15_17') notes.push('youth_formula_external_validation_required');
     if (available.estimated.length) notes.push('estimated_inputs:' + available.estimated.join(','));
     if (!calibration || !calibration.global_enabled) notes.push('individual_calibration_not_enabled');
-    if (flags.length) notes.push('quality_flags_present');
-    if (flags.some(function (f) { return f.type === 'large_change' || f.type === 'within_day_dispersion'; })) notes.push('recent_measurement_variability_may_not_reflect_body_fat');
+    if (confidenceFlags.length) notes.push('quality_flags_present');
+    if (confidenceFlags.some(function (f) { return f.type === 'large_change' || f.type === 'within_day_dispersion'; })) notes.push('recent_measurement_variability_may_not_reflect_body_fat');
     return { level: overall, data_completeness: completeness, data_freshness: fresh, data_quality: quality,
       formula_applicability: applicability, calibration_quality: calibrationQuality,
       sampling_quality: sampling || 'unknown', uncertainty_notes: notes, improvement_hints: hints };
@@ -599,7 +603,7 @@
           if (gap <= maxGap && Math.abs(delta) > threshold) flags.push({ type: metric === 'height' ? 'implausible_height_change' : 'large_change', severity: 'warning', metric: metric, date: d.date, previous_date: prev.date, delta: round(delta, 2), message: 'large_short_term_change_check_measurement_conditions', ids: d.ids.concat(prev.ids) });
         }
       });
-      active.forEach(function (a) { if (a.quality === 'suspect') flags.push({ type: 'record_flagged_suspect', severity: 'info', metric: metric, date: a.date, message: 'user_or_quality_flag_suspect', ids: [a.id] }); });
+      active.forEach(function (a) { if (a.metric !== metric || a.quality !== 'suspect') return; flags.push({ type: 'record_flagged_suspect', severity: 'info', metric: metric, date: a.date, message: 'user_or_quality_flag_suspect', ids: [a.id] }); });
     });
     return flags;
   }
@@ -736,7 +740,7 @@
     base.used_record_ids = Array.from(new Set(ri.used_ids));
     base.time_series = {
       sampling_quality: (function () {
-        var requiredMetrics = requiredInputs(formulaId, sex).filter(function (m) { return METRICS.indexOf(m) >= 0; });
+        var requiredMetrics = confidenceRequiredInputs(formulaId, sex).filter(function (m) { return METRICS.indexOf(m) >= 0; });
         if (!requiredMetrics.length) return 'low';
         var recentCounts = requiredMetrics.map(function (m) {
           return (daily[m] || []).filter(function (d) { return dayNum(d.date) >= dayNum(atDate) - 29 && dayNum(d.date) <= dayNum(atDate); }).length;
