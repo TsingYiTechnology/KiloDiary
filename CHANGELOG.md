@@ -2,6 +2,41 @@
 
 本文件记录 KiloDiary 的重要变更。日期使用 Asia/Shanghai 本地日期。
 
+## [Unreleased] - 2026-12-29
+
+**状态：功能分支上的未发布工作，不改版本号；是否发布新版本须由所有者明确确认。**
+
+### 新增
+
+- **体脂率算法 v2（离线、轻量、个体校准、异步时序）**：新增纯算法模块 `bodyfat-engine.js` 与浏览器 `#bodyFatV2Card` 新版估算卡。每次估算输出 formula_id、algorithm_version / formula_version / parameter_version / parameter_hash、输入值及来源时间、缺失推算标记、校准状态、可信度等级、警告与使用的原始事件 id。
+- **不可变测量账本**：独立 localStorage 账本保存 measurement / correction / retraction / flag 只追加事件；每次测量含指标、原值、日期、可选时间、measuredAt、来源、录入方式、质量、备注、recordId。旧 records 自动逐指标迁移（legacy_daily_record）；修改/删除旧记录改为追加修订/撤回，不覆盖旧值；独立状态令牌防止重置状态后串用旧账本。备份 schema 2 增加可选 measurements，旧备份自动迁移。
+- **同日多次测量**：记录编辑态新增「再测一次」空白追加表单，只追加账本测量，不改当日旧记录投影；估算采用每天相同指标的中位数作为日代表值，同时保留均值、最小/最大、MAD、首次/末次时间、有效/异常数与原始 ids。日记录依旧每天一条用于既有界面显示。
+- **三层时序**：逐指标独立日统计与 7/30/90 天窗口（中位数、变化量/率、Theil–Sen 斜率、MAD、有效日期、覆盖、reliable）；派生 BMI、WHtR、腰围体重比、体重/腰围联合变化模式（仅描述，不换算成体脂变化值）。
+- **公式族（新的 v2 公式按需求实现）**：`rfmp_12_14`、`rfm_15_17`、17–18 连续工程过渡 `transition_17`、`adult_male`、`adult_female`。年龄按出生日期与测量日期计算完整年+年内分数；成人年龄修正仅用于成人公式及过渡的成人部分；女性成人/过渡缺体重拒绝估算（不单独拿 base2），不通过 BMI 反推腰围。
+- **异步对齐与受控推算**：每项输入分别取目标日期之前的数据，记录 age_days、时效、方法、是否推算；仅向前推算，体重/腰围/身高分别采用不同时效上限；趋势外推有指数阻尼、日漂移上限与最大天数，过期拒绝。推算始终 estimated=true，绝不冒充实测；历史估值不受之后记录影响。
+- **个体校准**：参考点按 context、日日期和公式族隔离；先同日中位数聚合为日期单位，再以 90 天半衰期加权中位数计算全局偏差。启用门槛：≥3 参考日期、≥75% 偏差方向一致、归一化 MAD≤3 个百分点、全局截幅 ±5。全局后在残差上重新计算局部偏差，用 PCHIP 在参考点间插值，外侧 35 天 tau 指数衰减。参考点原值硬约束（>10pp 只警告），目标参考点不参与自身校准。
+- **可信度与质量**：返回总体 level 及 data_completeness / data_freshness / data_quality / formula_applicability / calibration_quality / sampling_quality 与 uncertainty_notes；不生成无依据的个人置信区间。质量标记包括同日离散、短时大变化、身高突变、疑似重复和 suspect 状态；只追加 flag，不删除原始测量。
+- **回放/回测工具**：`backtest()` 按参考日期滚动起点，只用严格更早的参考点进行校准；输出 all / before_calibration / after_calibration 的 MAE、RMSE、mean_bias、n，按 formula/input_state/age_band/freshness/sampling 分组，以及每行实际/预测/原始误差。空样本返回 null，不伪造准确度。
+
+### 变更
+
+- 趋势页旧四线卡保留原文及旧三公式，但明确标注「旧算法 v1」仅作历史对照（其双向插值属于回顾性补点，不用于新版估算）。新版卡片独立显示在下方，使用无未来泄漏的新估算。
+- 旧三公式及 K.bodyFatFromValues / K.estimateBodyFat 不改，旧记录、旧备份字段与 schema 2 兼容；新增测量账本单独存储，不改变紧凑 v2 日记录结构。
+- App versionName/versionCode 保持 1.1.0 / 3，未创建新 tag/Release；已发布 v1.1.0 的 APK 哈希不变。本轮改动只在功能分支，不取代任何已发布产物。
+
+### 测试
+
+- 新增 `node scripts/bodyfat-engine-test.mjs`：125 项纯算法测试全通过（公式/年龄边界、不可变账本、异步多频、受控推算、高频权重、PCHIP、校准隔离、参考点硬约束、防泄漏、滚动回测、质量与版本）。
+- 新增 `node scripts/bodyfat-integration-e2e.mjs`：35 项真实 Edge 浏览器集成测试全通过（旧记录迁移、记录表单保存/编辑修订、同日再测 UI、新版卡、刷新持久化、备份校验、英文界面、状态隔离、同日额外测量不被主记录编辑误改、删除/撤销完整恢复）。
+- 原有七组浏览器 E2E 全量回归 251 + 41 + 108 + 97 + 33 + 45 + 64 = 639 全通过；加上新增测试共 **799 项**。无未捕获异常/console error。Android 模拟器 E2E 本轮未重跑。
+- 详细设计、参数、API、验证和科学局限见 [docs/BODY_FAT_ALGORITHM.md](docs/BODY_FAT_ALGORITHM.md)。
+- clean 构建验证通过：本地算法预览 APK 124,371 字节，SHA-256 FFF98F5EF7856714F9FD8A8BAF0AF843C4E9B0387EBDF74523E862179804685A；apksigner v2/v3 通过。预览仅存 .work，未作 GitHub 资产；dist 中已发布 v1.1.0 官方 APK 保持原哈希 718740…，版本号未改。
+
+### 已知边界
+
+- 本版没有用真实用户外部验证集证明临床准确度或校准一定改善真实误差；回测输出只是工具，不把工程夹具当医学证据。
+- 旧 v1 预测未落盘，版本对比目前通过保留的 v1 公式/曲线与 v2 的回测报告完成；没有伪造旧版本历史结果。
+
 ## [1.1.0] - 2026-12-28
 
 **状态：已于 2026-12-28 发布为 [v1.1.0](https://github.com/TsingYiTechnology/KiloDiary/releases/tag/v1.1.0)。** 上一正式版：[1.0.1](#101---2026-12-27)。
