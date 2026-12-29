@@ -225,12 +225,15 @@
   K.openRecordSheet = function (options) {
     options = options || {};
     if (K.IS_CLEAN && !K.state.setupDone) { K.openProfileSheet(); return; }
-    var record = options.recordId ? K.findById(options.recordId) : null;
-    if (options.recordId && !record) return;
+    var sourceRecord = options.recordId ? K.findById(options.recordId) : null;
+    if (options.recordId && !sourceRecord) return;
+    var appendMode = !!(options.append && sourceRecord);
+    var record = appendMode ? null : sourceRecord;
     K.ui.lastFocused = document.activeElement;
     K.ui.editingId = record ? record.id : null;
+    K.ui.appendBaseId = appendMode ? sourceRecord.id : null;
     var today = K.todayKey();
-    var date = record ? record.date : (options.date || today);
+    var date = appendMode ? sourceRecord.date : record ? record.date : (options.date || today);
     if (date > today) date = today;
 
     K.$('#recordId').value = record ? record.id : '';
@@ -277,6 +280,8 @@
     clearRecordError();
     var del = K.$('#deleteRecordBtn');
     if (del) del.hidden = !record;
+    var another = K.$('#addAnotherMeasureBtn');
+    if (another) another.hidden = !record;
 
     K.updateRecordFormMeta();
     K.ui.recordOpen = true;
@@ -296,6 +301,7 @@
     if (K.ui.datePickerOpen) K.closeDatePicker(false);
     K.ui.recordOpen = false;
     K.ui.editingId = null;
+    K.ui.appendBaseId = null;
     K.syncModalState();
     var target = K.ui.lastFocused;
     K.ui.lastFocused = null;
@@ -361,6 +367,12 @@
     clearRecordError();
   }
 
+  K.ui.actions['add-another-measure'] = function () {
+    var id = K.ui.editingId || K.$('#recordId').value;
+    var rec = id ? K.findById(id) : null;
+    if (rec) K.openRecordSheet({ recordId: rec.id, append: true });
+  };
+
   K.ui.actions['delete-record'] = function () {
     var id = K.ui.editingId || K.$('#recordId').value;
     var rec = id ? K.findById(id) : null;
@@ -380,7 +392,9 @@
     var rec = K.findById(id);
     if (!rec) return;
     var snapshot = { id: rec.id, date: rec.date, weight: rec.weight, bodyFat: rec.bodyFat, height: rec.height, waist: rec.waist, bmiManual: rec.bmiManual, time: rec.time, slot: rec.slot, tags: rec.tags.slice(), note: rec.note };
+    var ledgerBefore = JSON.parse(JSON.stringify(K.BodyFat.resolveLedger(K.measurements).active.filter(function (m) { return m.recordId === id; })));
     var index = K.indexOfId(id);
+    K.retractRecordMeasurements(id);
     K.state.records.splice(index, 1);
     K.state.sample = false;
     K.persist();
@@ -393,6 +407,7 @@
         var conflict = K.findByDate(snapshot.date);
         if (conflict) K.state.records.splice(K.indexOfId(conflict.id), 1);
         K.state.records.push(snapshot);
+        if (ledgerBefore.length) K.restoreRecordMeasurements(ledgerBefore); else K.appendRecordMeasurements(snapshot);
         K.sortRecords();
         K.state.sample = false;
         K.persist();
@@ -518,16 +533,34 @@
     var note = K.$('#noteInput').value.trim().slice(0, 60);
     var message;
 
-    if (editingId) {
+    if (K.ui.appendBaseId) {
+      var appendBase = K.findById(K.ui.appendBaseId);
+      if (!appendBase) { showRecordError(K.t('没有找到这条记录，请关闭后重试。')); return; }
+      var appended = 0;
+      K.BodyFat.METRICS.forEach(function (metric) {
+        var value = metric === 'weight' ? weight : metric === 'height' ? height : waist;
+        if (value == null) return;
+        var result = K.BodyFat.appendMeasurement(K.measurements, { metric: metric, value: value, date: appendBase.date, time: K.isValidTime(time) ? time : null, source: 'manual', method: 'same_day_additional', quality: 'reported', recordId: appendBase.id });
+        if (result.ok) { K.measurements = result.events; appended += 1; }
+      });
+      if (!appended) { showRecordError(K.t('请在体重、身高或腰围中至少填写一项，用于追加测量。')); return; }
+      message = K.t('已保留原记录，并追加一次测量');
+    } else if (editingId) {
       var rec = K.findById(editingId);
       if (!rec) { showRecordError(K.t('没有找到这条记录，请关闭后重试。')); return; }
+      var recBefore = JSON.parse(JSON.stringify(rec));
       rec.date = date; rec.weight = weight; rec.bodyFat = bodyFat; rec.height = height; rec.waist = waist; rec.bmiManual = bmiManual; rec.time = time; rec.slot = slot; rec.tags = tags; rec.note = note;
+      K.syncRecordMeasurements(rec, recBefore);
       message = K.t('记录已更新');
     } else if (other) {
+      var otherBefore = JSON.parse(JSON.stringify(other));
       other.weight = weight; other.bodyFat = bodyFat; other.height = height; other.waist = waist; other.bmiManual = bmiManual; other.time = time; other.slot = slot; other.tags = tags; other.note = note;
+      K.syncRecordMeasurements(other, otherBefore);
       message = K.t('已更新当天的记录');
     } else {
-      K.state.records.push({ id: K.makeId(), date: date, weight: weight, bodyFat: bodyFat, height: height, waist: waist, bmiManual: bmiManual, time: time, slot: slot, tags: tags, note: note });
+      var newRecord = { id: K.makeId(), date: date, weight: weight, bodyFat: bodyFat, height: height, waist: waist, bmiManual: bmiManual, time: time, slot: slot, tags: tags, note: note };
+      K.state.records.push(newRecord);
+      K.appendRecordMeasurements(newRecord);
       if (weight != null) message = date === today ? K.t('已记下 ') + K.formatWeight(weight) + K.t(' kg · 今天') : K.t('已补记 ') + K.formatCn(date, false) + K.t(' 的记录');
       else message = date === today ? K.t('已记下今日身体数据') : K.t('已补记 ') + K.formatCn(date, false) + K.t(' 的身体数据');
     }

@@ -554,6 +554,99 @@
   K.state = K.loadState();
   K.LANG = K.normalizeLanguage(K.state.language);
 
+  K.BodyFat = window.KiloBodyFat;
+  K.MEASURE_KEY = 'kilodiary.measurements.v1';
+  K.measurementToken = function () {
+    var text = JSON.stringify({ records: K.state.records, profile: K.state.profile, sample: K.state.sample });
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  };
+  K.loadMeasurementLedger = function () {
+    var stored = null;
+    try {
+      var raw = window.localStorage.getItem(K.MEASURE_KEY);
+      if (raw) stored = JSON.parse(raw);
+    } catch (error) { stored = null; }
+    if (stored && stored.v === 1 && stored.token === K.measurementToken() && Array.isArray(stored.events)) {
+      var normalized = K.BodyFat.normalizeLedger(stored.events);
+      if (!normalized.rejected.length && normalized.events.length) return normalized.events;
+    }
+    return K.BodyFat.migrateLegacyRecords(K.state.records);
+  };
+  K.saveMeasurementLedger = function () {
+    try {
+      if (!K.measurements) return;
+      window.localStorage.setItem(K.MEASURE_KEY, JSON.stringify({ v: 1, token: K.measurementToken(), events: K.measurements }));
+    } catch (error) { console.warn('KiloDiary: could not persist measurement ledger', error); }
+  };
+  K.measurements = K.loadMeasurementLedger();
+  var persistStateOnly = K.persist;
+  K.persist = function () { persistStateOnly(); K.saveMeasurementLedger(); };
+  K.saveMeasurementLedger();
+
+  K.bodyFatReferences = function () {
+    var out = [];
+    K.state.records.forEach(function (r) {
+      if (r.bodyFat != null) out.push({ id: 'bodyfat-ref-' + r.id, date: r.date, value: r.bodyFat, context: 'user_reported_body_fat', quality: 'reported', method: 'manual_bf_entry' });
+    });
+    return out;
+  };
+  K.bodyFatAssessment = function (atDate) {
+    if (!window.KiloBodyFat) return null;
+    return K.BodyFat.estimate({ events: K.measurements, profile: K.state.profile, at: atDate || K.todayKey(), references: K.bodyFatReferences() });
+  };
+  K.appendRecordMeasurements = function (record) {
+    if (!record || !window.KiloBodyFat) return;
+    K.BodyFat.METRICS.forEach(function (metric) {
+      if (record[metric] == null || !isFinite(Number(record[metric]))) return;
+      var res = K.BodyFat.appendMeasurement(K.measurements, { metric: metric, value: Number(record[metric]), date: record.date, time: K.recordHasTime(record) ? record.time : null, source: 'manual', method: 'record_form', quality: 'reported', recordId: record.id });
+      if (res.ok) K.measurements = res.events;
+    });
+  };
+  K.syncRecordMeasurements = function (record, before) {
+    if (!record || !before || !window.KiloBodyFat) return;
+    var active = K.BodyFat.resolveLedger(K.measurements).active;
+    var timeChanged = before.date !== record.date || before.time !== record.time;
+    K.BodyFat.METRICS.forEach(function (metric) {
+      var oldValue = before[metric] == null ? null : Number(before[metric]);
+      var newValue = record[metric] == null ? null : Number(record[metric]);
+      var targets = active.filter(function (m) { return m.recordId === record.id && m.metric === metric && m.method !== 'same_day_additional'; });
+      if (oldValue == null && newValue == null) return;
+      if (oldValue != null && newValue == null) {
+        targets.forEach(function (t) { var r = K.BodyFat.appendRetraction(K.measurements, t.id, { reason: 'record_field_cleared' }); if (r.ok) K.measurements = r.events; });
+        return;
+      }
+      if (oldValue == null && newValue != null) {
+        var add = K.BodyFat.appendMeasurement(K.measurements, { metric: metric, value: newValue, date: record.date, time: K.recordHasTime(record) ? record.time : null, source: 'manual', method: 'record_form', quality: 'reported', recordId: record.id });
+        if (add.ok) K.measurements = add.events;
+        return;
+      }
+      if (oldValue === newValue && !timeChanged) return;
+      var target = targets[targets.length - 1];
+      if (target) {
+        var fix = K.BodyFat.appendCorrection(K.measurements, target.id, { value: newValue, date: record.date, time: K.recordHasTime(record) ? record.time : null, recordId: record.id }, { createdAt: new Date().toISOString() });
+        if (fix.ok) K.measurements = fix.events;
+      } else {
+        var fresh = K.BodyFat.appendMeasurement(K.measurements, { metric: metric, value: newValue, date: record.date, time: K.recordHasTime(record) ? record.time : null, source: 'manual', method: 'record_form', quality: 'reported', recordId: record.id });
+        if (fresh.ok) K.measurements = fresh.events;
+      }
+    });
+  };
+  K.restoreRecordMeasurements = function (items) {
+    if (!Array.isArray(items)) return;
+    items.forEach(function (m) {
+      if (!m || m.value == null) return;
+      var res = K.BodyFat.appendMeasurement(K.measurements, { metric: m.metric, value: m.value, date: m.date, time: m.time || null, source: m.source || 'manual', method: m.method || 'record_undo', quality: m.quality || 'reported', note: m.note || '', recordId: m.recordId || null });
+      if (res.ok) K.measurements = res.events;
+    });
+  };
+  K.retractRecordMeasurements = function (recordId) {
+    if (!window.KiloBodyFat) return;
+    var active = K.BodyFat.resolveLedger(K.measurements).active.filter(function (m) { return m.recordId === recordId; });
+    active.forEach(function (m) { var r = K.BodyFat.appendRetraction(K.measurements, m.id, { reason: 'record_deleted' }); if (r.ok) K.measurements = r.events; });
+  };
+
   K.ui = {
     activeTab: 'today',
     trendRange: '30d',

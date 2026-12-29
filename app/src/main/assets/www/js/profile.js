@@ -134,7 +134,8 @@
           bmi: K.bmiForRecord(r),
           slot: r.slot, tags: r.tags.slice(), note: r.note
         };
-      })
+      }),
+      measurements: (K.measurements || []).map(function (m) { return JSON.parse(JSON.stringify(m)); })
     };
   }
   K.buildBackup = buildBackup;
@@ -175,6 +176,13 @@
       records.push(normalized);
     }
     records.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var measurementEvents = null;
+    if (payload.measurements !== undefined) {
+      if (!Array.isArray(payload.measurements) || payload.measurements.length > 20000) return { error: K.t('备份中的测量记录格式不正确。') };
+      var normalizedLedger = window.KiloBodyFat.normalizeLedger(payload.measurements);
+      if (normalizedLedger.rejected.length) return { error: K.t('备份中的测量记录格式不正确。') };
+      measurementEvents = normalizedLedger.events;
+    }
     var appearance = null;
     if (payload.appearance !== undefined && payload.appearance !== null) {
       if (typeof payload.appearance !== 'object' || typeof payload.appearance.themeId !== 'string' || !K.THEMES.some(function (t) { return t.id === payload.appearance.themeId; })) {
@@ -195,7 +203,7 @@
       language = payload.language;
     }
     var normProfile = K.normalizeProfile({ goal: goal, height: height, birthDate: payload.profile.birthDate, sex: payload.profile.sex });
-    return { data: { schema: 2, records: records, profile: normProfile, sample: false, appearance: appearance, language: language } };
+    return { data: { schema: 2, records: records, profile: normProfile, sample: false, appearance: appearance, language: language, measurements: measurementEvents } };
   }
   K.validateBackup = parseBackup;
 
@@ -228,6 +236,7 @@
 
   function applyImport(data) {
     K.state.records = data.records;
+    K.measurements = Array.isArray(data.measurements) && data.measurements.length ? data.measurements : K.BodyFat.migrateLegacyRecords(data.records);
     K.state.profile = data.profile;
     if (data.appearance && data.appearance.themeId) {
       K.state.appearance = { themeId: data.appearance.themeId };

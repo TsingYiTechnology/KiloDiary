@@ -521,7 +521,30 @@
       "主色": "Primary color",
       "强调色": "Accent color",
       "自定义配色": "Custom colors",
-      "修改体脂估算资料": "Edit body-fat estimate details"
+      "修改体脂估算资料": "Edit body-fat estimate details",
+      "新版体脂估算": "New body-fat estimate",
+      "异步时序 v2": "Time-series v2",
+      "当前资料不足，暂不给出新算法估算。": "Not enough data for the new algorithm estimate.",
+      "可信度：": "Confidence: ",
+      "高": "High",
+      "中等": "Medium",
+      "低": "Low",
+      "不足": "Insufficient",
+      "已校准": "Calibrated",
+      "未校准": "Not calibrated",
+      "个参考点": "reference dates",
+      "实测": "Measured",
+      "推算": "Estimated",
+      "天前": "days ago",
+      "缺失": "Missing",
+      "质量提醒：": "Quality notes: ",
+      "使用独立的异步身高、腰围、体重序列和年龄分段公式；未当天实测的输入标为推算，结果仅供参考。": "Uses separate asynchronous height, waist and weight series and age-banded formulas. Inputs without a same-day measurement are marked estimated; for reference only.",
+      "备份中的测量记录格式不正确。": "The measurement ledger in this backup is invalid.",
+      "再测一次": "Measure again",
+      "记录只保存在这台设备；一天可以记多次，原始测量都会保留。": "Stored on this device only; you can measure several times a day and every raw measurement is kept.",
+      "请在体重、身高或腰围中至少填写一项，用于追加测量。": "Enter at least one of weight, height or waist to add another measurement.",
+      "已保留原记录，并追加一次测量": "Original record kept; another measurement was added",
+      "旧算法 v1：保留旧版三公式和双向补点曲线，仅用于历史回放对照，不用于下方新版估算。": "Legacy algorithm v1: retains the old three formulas and two-sided gap interpolation solely for historical comparison. It is not used for the new estimate below."
     }
   };
 })();

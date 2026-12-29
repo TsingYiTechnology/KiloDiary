@@ -462,11 +462,45 @@
       '<div class="metric-chart-meta"><h2>' + K.t('体脂率曲线与估算') + '</h2><span>' + (hasProfile ? K.t('已启用 ') + available.length + K.t(' 条曲线') : K.t('待填写资料')) + '</span></div>' +
       K.t('<p class="metric-card-note">手动输入的体脂率单独成一条曲线；另外三条根据出生日期、性别与动态补全的身体数据估算。实心点为手动记录，小点为动态估算；结果仅作日常参考。</p>') +
       body + '<div class="metric-legend" id="bodyFatLegend">' + legend + '</div>' + (missing ? '<p class="metric-card-note">' + missing + '</p>' : '') +
+      '<p class="metric-card-note">' + K.t('旧算法 v1：保留旧版三公式和双向补点曲线，仅用于历史回放对照，不用于下方新版估算。') + '</p>' +
     '</article>';
   }
 
+  function bodyFatV2Card() {
+    var res = K.bodyFatAssessment(K.todayKey());
+    if (!res) return '';
+    var levelNames = { high: '高', moderate: '中等', low: '低', insufficient: '不足' };
+    var levelText = K.t(levelNames[res.confidence && res.confidence.level] || '不足');
+    var body;
+    if (res.estimated) {
+      var labels = { height: '身高', waist: '腰围', weight: '体重' };
+      var tags = '';
+      ['height', 'waist', 'weight'].forEach(function (m) {
+        var input = res.inputs[m];
+        if (input && input.value != null) {
+          var source = input.source === 'measured' ? K.t('实测') : K.t('推算');
+          if (input.source !== 'measured' && input.age_days != null) source += ' · ' + input.age_days + ' ' + K.t('天前');
+          tags += '<span data-v2-input="' + m + '" data-source="' + K.esc(input.source) + '">' + K.t(labels[m]) + ' · ' + source + '</span>';
+        } else {
+          tags += '<span data-v2-input="' + m + '" data-source="none">' + K.t(labels[m]) + ' · ' + K.t('缺失') + '</span>';
+        }
+      });
+      var calibrationText = res.calibration.global_enabled ? K.t('已校准') : K.t('未校准');
+      calibrationText += ' · ' + res.calibration.reference_count + ' ' + K.t('个参考点');
+      body = '<div class="bf-v2-headline"><strong>' + res.bf_percent.toFixed(1) + '</strong><small>%</small></div>' +
+        '<div class="bf-v2-sub"><span>' + K.t('可信度：') + levelText + '</span><span>' + calibrationText + '</span></div>' +
+        '<div class="bf-v2-tags">' + tags + '</div>' +
+        '<p class="metric-card-note">' + K.t('质量提醒：') + res.warnings.length + '</p>';
+    } else {
+      body = '<div class="metric-empty">' + K.t('当前资料不足，暂不给出新算法估算。') + '</div>';
+    }
+    return '<article class="card metric-chart-card" id="bodyFatV2Card" data-bf-v2="1" data-formula="' + K.esc(res.formula_id || '') + '" data-confidence="' + K.esc(res.confidence.level) + '">' +
+      '<div class="metric-chart-meta"><h2>' + K.t('新版体脂估算') + '</h2><span>' + K.t('异步时序 v2') + '</span></div>' + body +
+      '<p class="metric-card-note">' + K.t('使用独立的异步身高、腰围、体重序列和年龄分段公式；未当天实测的输入标为推算，结果仅供参考。') + '</p></article>';
+  }
+
   function metricsPanelsHtml(rangeId) {
-    var cards = metricChartCard('height', rangeId) + metricChartCard('bmi', rangeId) + metricChartCard('waist', rangeId) + bodyFatCombinedCard(rangeId);
+    var cards = metricChartCard('height', rangeId) + metricChartCard('bmi', rangeId) + metricChartCard('waist', rangeId) + bodyFatCombinedCard(rangeId) + bodyFatV2Card();
     return '<section class="section" aria-labelledby="bodyMetricsTitle" id="bodyMetricsSection">' +
       '<div class="section-heading"><div><p class="eyebrow">BODY CURVES</p><h2 id="bodyMetricsTitle">' + K.t('身体指标曲线') + '</h2></div></div>' +
       cards +

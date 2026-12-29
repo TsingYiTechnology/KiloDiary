@@ -158,10 +158,11 @@
       <p id="recordFormError" class="form-error" role="alert" hidden></p>
 
       <div class="sheet-actions">
+        <button id="addAnotherMeasureBtn" class="btn btn-ghost" type="button" data-action="add-another-measure" hidden>再测一次</button>
         <button id="deleteRecordBtn" class="btn btn-ghost danger" type="button" data-action="delete-record" hidden>删除</button>
         <button id="saveRecordBtn" class="btn btn-primary" type="submit">保存记录</button>
       </div>
-      <p class="sheet-footnote">记录只保存在这台设备；每天保留一条记录。</p>
+      <p class="sheet-footnote">记录只保存在这台设备；一天可以记多次，原始测量都会保留。</p>
     </form>
   </section>
 
@@ -239,6 +240,7 @@
 
   <script src="js/build.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/bodyfat-engine.js"></script>
   <script src="js/core.js"></script>
   <script src="js/today.js"></script>
   <script src="js/trend.js"></script>

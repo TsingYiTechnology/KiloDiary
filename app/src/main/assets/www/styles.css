@@ -1001,3 +1001,10 @@ button.dp-day:hover { background: var(--lime-soft); color: var(--forest); }
 .record-metric-wide { grid-column: auto; }
 .record-metric-field .metric-field-label { flex: 0 0 116px; }
 .record-metric-field .metric-input-box { flex: 1 1 auto; justify-content: flex-end; }
+
+.bf-v2-headline { display:flex; align-items:baseline; gap:8px; margin:10px 0 4px; }
+.bf-v2-headline strong { color:var(--ink); font-size:34px; font-weight:800; line-height:1; letter-spacing:-0.04em; font-variant-numeric:tabular-nums; }
+.bf-v2-headline small { color:var(--muted); font-size:14px; }
+.bf-v2-sub { display:flex; flex-wrap:wrap; gap:4px 12px; margin:7px 0 0; color:var(--muted); font-size:12px; }
+.bf-v2-tags { display:flex; flex-wrap:wrap; gap:6px; margin:9px 0 0; }
+.bf-v2-tags span { border:1px solid var(--line); border-radius:999px; padding:4px 9px; color:var(--ink-soft); font-size:12px; }
