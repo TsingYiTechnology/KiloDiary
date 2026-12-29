@@ -559,7 +559,12 @@
       "在至少 3 个不同日期、相同公式年龄阶段与相同测量方式下录入体脂率参考点。": "Enter body-fat references on at least 3 different dates within the same formula age stage and using the same measurement method.",
       "让参考点来自同一公式阶段、同一测量方式和相近条件，减少偏差不一致。": "Use references from the same formula stage, measurement method and similar conditions to reduce inconsistent bias.",
       "减少参考点间的偏差波动（保持相同的测量条件）可提高校准可信度。": "Reduce variation in reference bias (keep the same measurement conditions) to improve calibration confidence.",
-      "增加不同日期的参考点，才能启用局部校准。": "Add references on more dates to enable local calibration."
+      "增加不同日期的参考点，才能启用局部校准。": "Add references on more dates to enable local calibration.",
+      "体脂率估算": "Body-fat estimate",
+      "填写出生日期和性别后会显示体脂率估算曲线，修改后立即更新。": "Add your date of birth and sex to see the body-fat estimate curve. Changes apply immediately.",
+      "暂无估算": "No estimate",
+      "当前日期范围内暂无体脂率估算。": "No body-fat estimates in this date range yet.",
+      "当前资料不足，暂不给出体脂率估算。": "Not enough data to show a body-fat estimate yet."
     }
   };
 })();

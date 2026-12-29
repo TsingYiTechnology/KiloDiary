@@ -75,13 +75,17 @@
     var previous = records.length > 1 ? records[records.length - 2] : null;
     var profile = K.state.profile;
     var bmi = K.bmiInfoForRecord(latest);
+    var fatAssessment = K.bodyFatAssessment(K.todayKey());
+    var hasFatEstimate = fatAssessment && fatAssessment.estimated && fatAssessment.bf_percent != null;
     var fat = K.latestBodyFatRecord();
     var fatInfo = K.bodyFatSummary();
+    var fatNumber = hasFatEstimate ? fatAssessment.bf_percent : (fat ? fat.bodyFat : null);
     var weightChange = previous ? K.round4(latest.weight - previous.weight) : null;
-    var weightNote = weightChange == null ? K.t('第一笔记录') : weightChange === 0 ? K.t('与上次持平') : K.t('较上次 ') + K.signed(weightChange, 2) + ' kg';
+    var weightNote = weightChange == null ? K.t('第一笔记录') : weightChange === 0 ? K.t('与上次持平') : K.t('较上次 ') + K.signed(weightChange, 2) + K.t(' kg');
     var bmiChip = bmi ? '<span class="bmi-chip is-' + bmi.tone + '">' + bmi.category + '</span>' : '';
-    var fatValue = fat ? K.formatPercent(fat.bodyFat) + '<small>%</small>' : '<span class="body-missing">—</span>';
-    var fatSub = fatInfo.enough ? K.t('共 ') + fatInfo.count + K.t(' 次记录') : fat ? K.t('首次记录') : K.t('编辑记录时可补填');
+    var fatValue = fatNumber != null ? K.formatPercent(fatNumber) + '<small>%</small>' : '<span class="body-missing">—</span>';
+    var confidenceLabels = { high: '高', moderate: '中等', low: '低', insufficient: '不足' };
+    var fatSub = hasFatEstimate ? K.t('可信度：') + K.t(confidenceLabels[fatAssessment.confidence && fatAssessment.confidence.level] || '不足') : fatInfo.enough ? K.t('共 ') + fatInfo.count + K.t(' 次记录') : fat ? K.t('首次记录') : K.t('编辑记录时可补填');
     return '' +
       '<section class="section" aria-labelledby="bodyTitle">' +
         '<div class="section-heading">' +
@@ -105,8 +109,8 @@
               '<strong>' + (bmi ? bmi.value.toFixed(1) : '—') + '</strong>' +
               (latest.bmiManual != null ? K.t('<span class="body-sub">手动录入</span>') : K.t('<span class="body-sub">按身高 ') + profile.height + K.t(' cm 计算</span>')) +
             '</div>' +
-            '<div class="body-cell">' +
-              K.t('<div class="body-cell-head"><span class="body-label">体脂率</span>') + (fat ? '<span class="body-hint">' + K.formatMD(fat.date) + '</span>' : '') + '</div>' +
+            '<div class="body-cell" data-bodyfat-source="' + (hasFatEstimate ? 'estimate' : fat ? 'manual' : 'none') + '">' +
+              K.t('<div class="body-cell-head"><span class="body-label">体脂率</span>') + (!hasFatEstimate && fat ? '<span class="body-hint">' + K.formatMD(fat.date) + '</span>' : '') + '</div>' +
               '<strong' + (fat ? '' : ' class="is-missing"') + '>' + fatValue + '</strong>' +
               '<span class="body-sub">' + fatSub + '</span>' +
             '</div>' +

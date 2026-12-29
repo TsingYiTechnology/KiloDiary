@@ -335,7 +335,7 @@
         '<div><p class="eyebrow">BODY ESTIMATE</p><h2 id="birthProfileHeading">' + K.t('体脂估算资料') + '</h2></div>' +
         '<button class="text-link" type="button" data-action="edit-birth-profile">' + K.icon('edit', 14) + K.t('修改') + '</button>' +
       '</div>' +
-      K.t('<p class="theme-copy">填写出生日期和性别后才会显示三条体脂率估算曲线，修改后曲线立即更新。</p>') +
+      '<p class="theme-copy">' + K.t('填写出生日期和性别后会显示体脂率估算曲线，修改后立即更新。') + '</p>' +
       '<div class="birth-summary">' +
         K.t('<div><span>出生日期</span><strong>') + K.esc(birthLabel) + '</strong></div>' +
         K.t('<div><span>性别</span><strong>') + K.esc(sexLabel) + '</strong></div>' +

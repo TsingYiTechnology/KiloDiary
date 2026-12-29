@@ -208,32 +208,50 @@
       '</div>';
   }
 
+  function confidenceLevelText(level) {
+    var names = { high: '高', moderate: '中等', low: '低', insufficient: '不足' };
+    return K.t(names[level] || '不足');
+  }
+
+  function displayBodyFat() {
+    var today = K.todayKey();
+    var estimate = K.bodyFatAssessment(today);
+    if (estimate && estimate.estimated && estimate.bf_percent != null) {
+      return { source: 'estimate', value: estimate.bf_percent, date: today, assessment: estimate };
+    }
+    var manual = K.latestBodyFatRecord();
+    return manual ? { source: 'manual', value: manual.bodyFat, date: manual.date, assessment: null } : null;
+  }
+
   function fatCardHtml() {
-    var fat = K.bodyFatSummary();
-    if (!fat.count) {
+    var display = displayBodyFat();
+    if (!display) {
       return '' +
         '<div class="fat-card card is-empty">' +
-          '<div class="fat-top">' +
+          K.t('<div class="fat-top">') +
             K.t('<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value"><span class="fat-missing">—</span></div></div>') +
-            K.t('<span class="fat-chip">暂无记录</span>') +
-          '</div>' +
-          K.t('<p class="fat-note">还没有体脂率记录。编辑任意体重记录即可补填；没有测量时也可以留空。</p>') +
+            K.t('<span class="fat-chip">暂无估算</span>') +
+          K.t('</div>') +
         '</div>';
     }
-    var chipText = fat.enough ? (fat.change === 0 ? K.t('与首次持平') : K.t('较首次 ') + K.signed(fat.change, 1) + K.t(' 个百分点')) : K.t('首次记录');
+    var fat = K.bodyFatSummary();
+    var chipText;
+    if (display.source === 'estimate') {
+      chipText = K.t('可信度：') + confidenceLevelText(display.assessment.confidence && display.assessment.confidence.level);
+    } else {
+      chipText = fat.enough ? (fat.change === 0 ? K.t('与首次持平') : K.t('较首次 ') + K.signed(fat.change, 1) + K.t(' 个百分点')) : K.t('首次记录');
+    }
     return '' +
-      K.t('<div class="fat-card card" aria-label="体脂率 ') + K.formatPercent(fat.latest.bodyFat) + '%">' +
+      K.t('<div class="fat-card card" aria-label="体脂率 ') + K.formatPercent(display.value) + '%" data-fat-source="' + display.source + '">' +
         '<div class="fat-top">' +
-          K.t('<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value">') + K.formatPercent(fat.latest.bodyFat) + '<span>%</span></div></div>' +
+          K.t('<div><span class="bmi-label">体脂率 · BODY FAT</span><div class="fat-value">') + K.formatPercent(display.value) + '<span>%</span></div></div>' +
           '<span class="fat-chip">' + chipText + '</span>' +
         '</div>' +
-        K.t('<p class="fat-note">来自 ') + K.formatCn(fat.latest.date, false) + K.t(' 的记录。体脂率受测量设备与时间影响，建议在相同条件下测量。</p>') +
       '</div>';
   }
 
   function insightsHtml(bmi, weight) {
     if (!bmi) return '';
-    var height = K.state.profile.height;
     return '' +
       '<section class="section" aria-labelledby="bmiHeading">' +
         K.t('<div class="section-heading"><div><p class="eyebrow">BODY INSIGHT</p><h2 id="bmiHeading">身体指标</h2></div></div>') +
@@ -247,10 +265,8 @@
             '<div class="bmi-marker" style="left:' + Math.max(2, Math.min(98, bmi.pct)).toFixed(1) + '%"><i></i></div>' +
           '</div>' +
           K.t('<div class="bmi-zones" aria-hidden="true"><span>偏轻<small>&lt;18.5</small></span><span>正常<small>18.5–23.9</small></span><span>超重<small>24–27.9</small></span><span>肥胖<small>≥28</small></span></div>') +
-          K.t('<p class="bmi-note">按身高 ') + height + K.t(' cm、体重 ') + K.formatWeight(weight) + K.t(' kg 计算，仅作一般参考。</p>') +
         '</div>' +
         fatCardHtml() +
-        K.t('<p class="disclaimer">BMI 与体脂率仅作日常记录参考，不能代替专业医疗建议。体重会因水分、作息与饮食而波动，请结合长期趋势温柔地看待变化。</p>') +
       '</section>';
   }
 
@@ -409,12 +425,42 @@
       body + '</article>';
   }
 
-  function bodyFatV2PointAt(date) {
-    var e = K.BodyFat.estimate({ events: K.measurements, profile: K.state.profile, at: date, references: K.bodyFatReferences() });
-    if (!e || !e.estimated || e.bf_percent == null) return null;
-    return { id: 'bf-v2-' + date, date: date, value: e.bf_percent, manual: !!e.is_reference_point,
-      confidence: e.confidence && e.confidence.level || 'insufficient', formulaId: e.formula_id,
-      inputState: e.input_state, calibrated: !!e.calibrated };
+  function bodyFatV2DisplayValue(raw, date) {
+    if (!raw.length) return null;
+    var hit = interpolatedValue(raw, date);
+    return hit && hit.value != null && isFinite(hit.value) ? hit.value : null;
+  }
+
+  function bodyFatV2DisplayEvents(dates) {
+    var weights = rawMetricPoints('weight'), heights = rawMetricPoints('height'), waists = rawMetricPoints('waist');
+    var baselineHeight = K.state.profile.height != null ? Number(K.state.profile.height) : null;
+    var events = [];
+    dates.forEach(function (date) {
+      var values = {
+        height: heights.length ? bodyFatV2DisplayValue(heights, date) : baselineHeight,
+        waist: bodyFatV2DisplayValue(waists, date),
+        weight: bodyFatV2DisplayValue(weights, date)
+      };
+      ['height', 'waist', 'weight'].forEach(function (metric) {
+        var value = values[metric];
+        if (value == null || !isFinite(value)) return;
+        events.push({ id: 'bf-curve-' + date + '-' + metric, kind: 'measurement', metric: metric, value: value, date: date,
+          time: '12:00', measuredAt: null, source: 'curve_interpolation', method: 'curve_display_interpolation',
+          quality: 'valid', recordId: null, createdAt: 'display' });
+      });
+    });
+    return events;
+  }
+
+  function bodyFatV2PointAt(date, displayEvents, references) {
+    var actual = K.BodyFat.estimate({ events: K.measurements, profile: K.state.profile, at: date, references: references });
+    var display = K.BodyFat.estimate({ events: displayEvents, profile: K.state.profile, at: date, references: references });
+    var chosen = actual && actual.estimated ? actual : display;
+    if (!chosen || !chosen.estimated || chosen.bf_percent == null) return null;
+    return { id: 'bf-v2-' + date, date: date, value: chosen.bf_percent, manual: !!chosen.is_reference_point,
+      confidence: actual && actual.estimated ? (actual.confidence && actual.confidence.level || 'insufficient') : 'insufficient',
+      formulaId: chosen.formula_id, inputState: actual && actual.estimated ? actual.input_state : 'interpolated_display',
+      calibrated: !!chosen.calibrated };
   }
 
   function bodyFatV2Curve(rangeId) {
@@ -422,14 +468,15 @@
     var today = K.todayKey();
     if (inTrendRange(today, rangeId) && dates.indexOf(today) === -1) dates.push(today);
     dates.sort();
-    return dates.map(bodyFatV2PointAt);
+    var displayEvents = bodyFatV2DisplayEvents(dates);
+    var references = K.bodyFatReferences();
+    return dates.map(function (date) { return bodyFatV2PointAt(date, displayEvents, references); });
   }
 
   function bodyFatV2Card(rangeId) {
     var res = K.bodyFatAssessment(K.todayKey());
     if (!res) return '';
-    var levelNames = { high: '高', moderate: '中等', low: '低', insufficient: '不足' };
-    var levelText = K.t(levelNames[res.confidence && res.confidence.level] || '不足');
+    var levelText = confidenceLevelText(res.confidence && res.confidence.level);
     var points = bodyFatV2Curve(rangeId);
     var validPoints = points.filter(Boolean);
     var runs = [], run = [];
@@ -438,36 +485,22 @@
     var chartHtml;
     if (validPoints.length) {
       var series = runs.map(function (pointsInRun) { return { metric: 'bf-v2', color: '#237A64', points: pointsInRun }; });
-      var aria = K.t('新版体脂估算') + ' · ' + K.t(K.getRangeSpec(rangeId).label) + ' · ' + validPoints.length + K.t(' 个数据点');
-      chartHtml = '<div id="bodyFatV2Chart" data-v2-chart="1">' + metricChartSvg(series, rangeId, aria) +
-        '<div class="metric-legend" id="bodyFatV2Legend"><span><i style="background:#237A64"></i>' + K.t('新版估算曲线') + '</span><span><i style="background:#237A64"></i>' + K.t('体脂实测参考点') + '</span></div></div>';
+      var aria = K.t('体脂率估算') + ' · ' + K.t(K.getRangeSpec(rangeId).label) + ' · ' + validPoints.length + K.t(' 个数据点');
+      chartHtml = '<div id="bodyFatV2Chart" data-v2-chart="1">' + metricChartSvg(series, rangeId, aria) + '</div>';
     } else {
-      chartHtml = '<div class="metric-empty">' + K.t('当前日期范围内还没有可用的新版体脂估算。') + '</div>';
+      chartHtml = '<div class="metric-empty">' + K.t('当前日期范围内暂无体脂率估算。') + '</div>';
     }
     var body;
     if (res.estimated) {
-      var labels = { height: '身高', waist: '腰围', weight: '体重' };
-      var tags = '';
-      ['height', 'waist', 'weight'].forEach(function (m) {
-        var input = res.inputs[m];
-        if (input && input.value != null) {
-          var source = input.source === 'measured' ? K.t('实测') : K.t('推算');
-          if (input.source !== 'measured' && input.age_days != null) source += ' · ' + input.age_days + ' ' + K.t('天前');
-          tags += '<span data-v2-input="' + m + '" data-source="' + K.esc(input.source) + '">' + K.t(labels[m]) + ' · ' + source + '</span>';
-        } else {
-          tags += '<span data-v2-input="' + m + '" data-source="none">' + K.t(labels[m]) + ' · ' + K.t('缺失') + '</span>';
-        }
-      });
       var calibrationText = res.calibration.global_enabled ? K.t('已校准') : K.t('未校准');
       calibrationText += ' · ' + res.calibration.reference_count + ' ' + K.t('个参考点');
       body = '<div class="bf-v2-headline"><strong>' + res.bf_percent.toFixed(1) + '</strong><small>%</small></div>' +
-        '<div class="bf-v2-sub"><span>' + K.t('可信度：') + levelText + '</span><span>' + calibrationText + '</span></div>' +
-        '<div class="bf-v2-tags">' + tags + '</div>' + chartHtml;
+        '<div class="bf-v2-sub"><span>' + K.t('可信度：') + levelText + '</span><span>' + calibrationText + '</span></div>' + chartHtml;
     } else {
-      body = '<div class="metric-empty">' + K.t('当前资料不足，暂不给出新算法估算。') + '</div>' + chartHtml;
+      body = '<div class="metric-empty">' + K.t('当前资料不足，暂不给出体脂率估算。') + '</div>' + chartHtml;
     }
     return '<article class="card metric-chart-card" id="bodyFatV2Card" data-bf-v2="1" data-formula="' + K.esc(res.formula_id || '') + '" data-confidence="' + K.esc(res.confidence.level) + '">' +
-      '<div class="metric-chart-meta"><h2>' + K.t('新版体脂估算') + '</h2><span>' + K.t('异步时序 v2') + '</span></div>' + body + '</article>';
+      '<div class="metric-chart-meta"><h2>' + K.t('体脂率估算') + '</h2></div>' + body + '</article>';
   }
 
   function metricsPanelsHtml(rangeId) {
