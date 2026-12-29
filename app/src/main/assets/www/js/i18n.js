@@ -544,7 +544,22 @@
       "记录只保存在这台设备；一天可以记多次，原始测量都会保留。": "Stored on this device only; you can measure several times a day and every raw measurement is kept.",
       "请在体重、身高或腰围中至少填写一项，用于追加测量。": "Enter at least one of weight, height or waist to add another measurement.",
       "已保留原记录，并追加一次测量": "Original record kept; another measurement was added",
-      "旧算法 v1：保留旧版三公式和双向补点曲线，仅用于历史回放对照，不用于下方新版估算。": "Legacy algorithm v1: retains the old three formulas and two-sided gap interpolation solely for historical comparison. It is not used for the new estimate below."
+      "旧算法 v1：保留旧版三公式和双向补点曲线，仅用于历史回放对照，不用于下方新版估算。": "Legacy algorithm v1: retains the old three formulas and two-sided gap interpolation solely for historical comparison. It is not used for the new estimate below.",
+      "如何提高可信度": "How to improve confidence",
+      "新版估算曲线": "New v2 estimate curve",
+      "体脂实测参考点": "Measured body-fat reference",
+      "当前日期范围内还没有可用的新版体脂估算。": "No usable new body-fat estimates in this date range yet.",
+      "曲线按日重放，仅使用各目标日期及之前的数据；实心点为实测参考，小点为 v2 估算；未当天实测的输入标为推算。": "The curve is replayed point by point using only data available up to each date. Solid dots are measured references; small dots are v2 estimates; inputs without a same-day measurement are marked estimated.",
+      "身高、BMI、腰围曲线中的实心点为手动记录，小点与连线为动态估算；体脂率卡只显示新版 v2 曲线，结果仅作日常参考，不能替代专业医疗建议。": "On the height, BMI and waist curves, solid dots are manual measurements and small dots with lines are dynamic estimates. The body-fat card shows only the new v2 curve. Results are for daily reference only and are not a substitute for professional medical advice.",
+      "补全公式所需的缺失输入。": "Complete the missing inputs required by the formula.",
+      "在目标日期实测必需的身高、腰围或体重，少用推算值。": "Measure the required height, waist or weight on the target date instead of relying on estimates.",
+      "补一次近期测量，降低数据陈旧带来的不确定性。": "Add a recent measurement to reduce uncertainty from stale data.",
+      "检查同日波动、标签或近期突变；尽量在相同条件下复测。": "Check same-day variation, tags or recent jumps; retest under the same conditions when possible.",
+      "青少年或过渡年龄公式的适用性仍需外部验证，请勿把可信度当成医学结论。": "Youth and transition-age formulas still need external validation. Do not treat confidence as a medical conclusion.",
+      "在至少 3 个不同日期、相同公式年龄阶段与相同测量方式下录入体脂率参考点。": "Enter body-fat references on at least 3 different dates within the same formula age stage and using the same measurement method.",
+      "让参考点来自同一公式阶段、同一测量方式和相近条件，减少偏差不一致。": "Use references from the same formula stage, measurement method and similar conditions to reduce inconsistent bias.",
+      "减少参考点间的偏差波动（保持相同的测量条件）可提高校准可信度。": "Reduce variation in reference bias (keep the same measurement conditions) to improve calibration confidence.",
+      "增加不同日期的参考点，才能启用局部校准。": "Add references on more dates to enable local calibration."
     }
   };
 })();

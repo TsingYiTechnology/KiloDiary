@@ -1008,3 +1008,8 @@ button.dp-day:hover { background: var(--lime-soft); color: var(--forest); }
 .bf-v2-sub { display:flex; flex-wrap:wrap; gap:4px 12px; margin:7px 0 0; color:var(--muted); font-size:12px; }
 .bf-v2-tags { display:flex; flex-wrap:wrap; gap:6px; margin:9px 0 0; }
 .bf-v2-tags span { border:1px solid var(--line); border-radius:999px; padding:4px 9px; color:var(--ink-soft); font-size:12px; }
+
+#bodyFatV2Chart { margin-top:10px; }
+.bf-confidence-hints { margin:12px 0 0; padding:10px 12px; border-radius:14px; background:var(--wash-1); color:var(--ink-soft); font-size:12px; line-height:1.65; }
+.bf-confidence-hints strong { display:block; margin-bottom:3px; }
+.bf-confidence-hints ul { margin:4px 0 0; padding-left:18px; }

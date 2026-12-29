@@ -386,10 +386,10 @@
     parts.push('<text class="m-tick" x="' + (left + plotW) + '" y="' + (H - 8) + '" text-anchor="end">' + K.formatMD(endDate) + '</text>');
     series.forEach(function (s) {
       if (!s.points.length) return;
-      var pts = s.points.map(function (p) { return { x: px(p.date), y: py(p.value), id: p.id, date: p.date, value: p.value, manual: p.manual }; });
+      var pts = s.points.map(function (p) { return { x: px(p.date), y: py(p.value), id: p.id, date: p.date, value: p.value, manual: p.manual, confidence: p.confidence || null, formulaId: p.formulaId || null, inputState: p.inputState || null, calibrated: p.calibrated }; });
       if (pts.length >= 2) parts.push('<path class="mline" d="' + K.smoothPath(pts) + '" style="stroke:' + s.color + '"/>');
       pts.forEach(function (pt) {
-        parts.push('<circle class="mdot' + (pt.manual ? ' is-manual' : ' is-estimated') + '" data-metric="' + K.esc(s.metric || '') + '" data-date="' + K.esc(pt.date) + '" data-value="' + pt.value + '"' + (pt.manual ? ' data-manual="1"' : ' data-estimated="1"') + ' cx="' + pt.x.toFixed(2) + '" cy="' + pt.y.toFixed(2) + '" r="' + (pt.manual ? 4.2 : 2.4) + '" fill="' + s.color + '"/>');
+        parts.push('<circle class="mdot' + (pt.manual ? ' is-manual' : ' is-estimated') + '" data-metric="' + K.esc(s.metric || '') + '" data-date="' + K.esc(pt.date) + '" data-value="' + pt.value + '"' + (pt.manual ? ' data-manual="1"' : ' data-estimated="1"') + (pt.confidence ? ' data-confidence="' + K.esc(pt.confidence) + '"' : '') + (pt.formulaId ? ' data-formula="' + K.esc(pt.formulaId) + '"' : '') + (pt.inputState ? ' data-input-state="' + K.esc(pt.inputState) + '"' : '') + ' cx="' + pt.x.toFixed(2) + '" cy="' + pt.y.toFixed(2) + '" r="' + (pt.manual ? 4.2 : 2.4) + '" fill="' + s.color + '"/>');
       });
     });
     parts.push('</svg>');
@@ -403,74 +403,47 @@
     var estimated = pts.length - recorded;
     var aria = metricTitle(metric) + ' · ' + K.t(K.getRangeSpec(rangeId).label) + ' · ' + pts.length + K.t(' 个数据点');
     var body = pts.length ? metricChartSvg(series, rangeId, aria) : K.t('<div class="metric-empty">还没有这项数据。在「记录」里单独填写或编辑任意记录即可补上。</div>');
-    var hint = metric === 'bmi' ? K.t('实心点是你手动填写的 BMI；小点按体重和身高动态计算，缺少当天数据时使用相邻记录的估算值。') : metric === 'height' ? K.t('实心点是手动记录的身高；其他日期按相邻身高动态估算，资料中的身高仍会用于 BMI 计算。') : K.t('实心点是手动记录的腰围；其他日期按相邻记录动态估算。');
     var meta = pts.length ? '<span>' + K.t('实记 ') + recorded + K.t(' 条') + (estimated ? ' · ' + K.t('估算 ') + estimated + K.t(' 条') : '') + '</span>' : '<span>' + K.t('暂无数据') + '</span>';
     return '<article class="card metric-chart-card" id="metric-' + metric + '-card">' +
       '<div class="metric-chart-meta"><h2>' + metricTitle(metric) + '</h2>' + meta + '</div>' +
-      body + '<p class="metric-card-note">' + hint + '</p></article>';
+      body + '</article>';
   }
 
-  function bodyFatInputSeries(rangeId) {
-    return dynamicSeries(rawMetricPoints('bodyFat'), targetDatesFor(rangeId), 'bodyFat');
+  function bodyFatV2PointAt(date) {
+    var e = K.BodyFat.estimate({ events: K.measurements, profile: K.state.profile, at: date, references: K.bodyFatReferences() });
+    if (!e || !e.estimated || e.bf_percent == null) return null;
+    return { id: 'bf-v2-' + date, date: date, value: e.bf_percent, manual: !!e.is_reference_point,
+      confidence: e.confidence && e.confidence.level || 'insufficient', formulaId: e.formula_id,
+      inputState: e.input_state, calibrated: !!e.calibrated };
   }
 
-  function bodyFatEstimateSeries(rangeId, method) {
-    var p = K.state.profile;
-    if (!p.birthDate || !p.sex) return [];
-    var dates = targetDatesFor(rangeId);
-    var weights = rawMetricPoints('weight'), heights = rawMetricPoints('height'), waists = rawMetricPoints('waist'), manualBmis = rawMetricPoints('bmiManual');
-    var fallbackHeight = p.height != null ? p.height : null;
-    var out = [];
-    dates.forEach(function (date) {
-      var w = interpolatedValue(weights, date);
-      var h = heights.length ? interpolatedValue(heights, date) : (fallbackHeight ? { value: fallbackHeight, actual: false } : null);
-      var wa = interpolatedValue(waists, date);
-      var man = interpolatedValue(manualBmis, date);
-      var bmi = null;
-      if (man && man.actual) bmi = K.round1(man.value);
-      else if (w && h && h.value > 0 && w.value > 0) bmi = K.round1(w.value / Math.pow(h.value / 100, 2));
-      else if (man) bmi = K.round1(man.value);
-      var val = K.bodyFatFromValues({ age: K.ageAt(date), sex: p.sex, height: h ? h.value : null, weight: w ? w.value : null, waist: wa ? wa.value : null, bmi: bmi }, method);
-      if (val != null) out.push({ id: 'bf-' + method + '-' + date, date: date, value: val, manual: false });
-    });
-    return out;
+  function bodyFatV2Curve(rangeId) {
+    var dates = targetDatesFor(rangeId).slice();
+    var today = K.todayKey();
+    if (inTrendRange(today, rangeId) && dates.indexOf(today) === -1) dates.push(today);
+    dates.sort();
+    return dates.map(bodyFatV2PointAt);
   }
 
-  function bodyFatCombinedCard(rangeId) {
-    var p = K.state.profile;
-    var hasProfile = !!(p.birthDate && p.sex);
-    var inputPoints = bodyFatInputSeries(rangeId);
-    var series = [{ id: 'input', label: K.t('输入体脂率'), color: '#237A64', metric: 'bf-input', points: inputPoints }];
-    var methods = [
-      { id: 'bmi', label: K.t('BMI 换算法'), color: '#2F6F9E' },
-      { id: 'waist', label: K.t('腰围法'), color: '#B97A42' },
-      { id: 'waistSlim', label: K.t('腰围瘦身公式'), color: '#8B6BAE' }
-    ];
-    if (hasProfile) methods.forEach(function (m) { series.push({ id: m.id, label: m.label, color: m.color, metric: 'bf-' + m.id, points: bodyFatEstimateSeries(rangeId, m.id) }); });
-    var available = series.filter(function (s) { return s.points.length; });
-    var legend = series.map(function (s) { return '<span class="' + (s.points.length ? '' : 'is-unavailable') + '"><i style="background:' + s.color + '"></i>' + s.label + '</span>'; }).join('');
-    var body;
-    if (!inputPoints.length && !hasProfile) body = K.t('<div class="metric-empty">填写出生日期与性别后，可查看 BMI 换算法、腰围法、腰围瘦身公式三条体脂率估算曲线；手动输入体脂率会单独成为第四条曲线。</div>');
-    else if (!available.length) body = K.t('<div class="metric-empty">还需要体重、身高或腰围的测量数据，才能画出估算曲线。</div>');
-    else body = metricChartSvg(available, rangeId, K.t('体脂率曲线与估算：') + series.map(function (s) { return s.label; }).join(', '));
-    var missing = '';
-    if (hasProfile && inputPoints.length) {
-      if (!series[1].points.length) missing += K.t(' BMI 换算法还需要体重或手动 BMI。');
-      if (!series[2].points.length) missing += K.t(' 腰围法和腰围瘦身公式还需要至少一条腰围记录（其余日期会动态估算）。');
-    }
-    return '<article class="card metric-chart-card" id="bodyFatEstimateCard" data-bodyfat-combined="1">' +
-      '<div class="metric-chart-meta"><h2>' + K.t('体脂率曲线与估算') + '</h2><span>' + (hasProfile ? K.t('已启用 ') + available.length + K.t(' 条曲线') : K.t('待填写资料')) + '</span></div>' +
-      K.t('<p class="metric-card-note">手动输入的体脂率单独成一条曲线；另外三条根据出生日期、性别与动态补全的身体数据估算。实心点为手动记录，小点为动态估算；结果仅作日常参考。</p>') +
-      body + '<div class="metric-legend" id="bodyFatLegend">' + legend + '</div>' + (missing ? '<p class="metric-card-note">' + missing + '</p>' : '') +
-      '<p class="metric-card-note">' + K.t('旧算法 v1：保留旧版三公式和双向补点曲线，仅用于历史回放对照，不用于下方新版估算。') + '</p>' +
-    '</article>';
-  }
-
-  function bodyFatV2Card() {
+  function bodyFatV2Card(rangeId) {
     var res = K.bodyFatAssessment(K.todayKey());
     if (!res) return '';
     var levelNames = { high: '高', moderate: '中等', low: '低', insufficient: '不足' };
     var levelText = K.t(levelNames[res.confidence && res.confidence.level] || '不足');
+    var points = bodyFatV2Curve(rangeId);
+    var validPoints = points.filter(Boolean);
+    var runs = [], run = [];
+    points.forEach(function (point) { if (point) run.push(point); else if (run.length) { runs.push(run); run = []; } });
+    if (run.length) runs.push(run);
+    var chartHtml;
+    if (validPoints.length) {
+      var series = runs.map(function (pointsInRun) { return { metric: 'bf-v2', color: '#237A64', points: pointsInRun }; });
+      var aria = K.t('新版体脂估算') + ' · ' + K.t(K.getRangeSpec(rangeId).label) + ' · ' + validPoints.length + K.t(' 个数据点');
+      chartHtml = '<div id="bodyFatV2Chart" data-v2-chart="1">' + metricChartSvg(series, rangeId, aria) +
+        '<div class="metric-legend" id="bodyFatV2Legend"><span><i style="background:#237A64"></i>' + K.t('新版估算曲线') + '</span><span><i style="background:#237A64"></i>' + K.t('体脂实测参考点') + '</span></div></div>';
+    } else {
+      chartHtml = '<div class="metric-empty">' + K.t('当前日期范围内还没有可用的新版体脂估算。') + '</div>';
+    }
     var body;
     if (res.estimated) {
       var labels = { height: '身高', waist: '腰围', weight: '体重' };
@@ -489,22 +462,19 @@
       calibrationText += ' · ' + res.calibration.reference_count + ' ' + K.t('个参考点');
       body = '<div class="bf-v2-headline"><strong>' + res.bf_percent.toFixed(1) + '</strong><small>%</small></div>' +
         '<div class="bf-v2-sub"><span>' + K.t('可信度：') + levelText + '</span><span>' + calibrationText + '</span></div>' +
-        '<div class="bf-v2-tags">' + tags + '</div>' +
-        '<p class="metric-card-note">' + K.t('质量提醒：') + res.warnings.length + '</p>';
+        '<div class="bf-v2-tags">' + tags + '</div>' + chartHtml;
     } else {
-      body = '<div class="metric-empty">' + K.t('当前资料不足，暂不给出新算法估算。') + '</div>';
+      body = '<div class="metric-empty">' + K.t('当前资料不足，暂不给出新算法估算。') + '</div>' + chartHtml;
     }
     return '<article class="card metric-chart-card" id="bodyFatV2Card" data-bf-v2="1" data-formula="' + K.esc(res.formula_id || '') + '" data-confidence="' + K.esc(res.confidence.level) + '">' +
-      '<div class="metric-chart-meta"><h2>' + K.t('新版体脂估算') + '</h2><span>' + K.t('异步时序 v2') + '</span></div>' + body +
-      '<p class="metric-card-note">' + K.t('使用独立的异步身高、腰围、体重序列和年龄分段公式；未当天实测的输入标为推算，结果仅供参考。') + '</p></article>';
+      '<div class="metric-chart-meta"><h2>' + K.t('新版体脂估算') + '</h2><span>' + K.t('异步时序 v2') + '</span></div>' + body + '</article>';
   }
 
   function metricsPanelsHtml(rangeId) {
-    var cards = metricChartCard('height', rangeId) + metricChartCard('bmi', rangeId) + metricChartCard('waist', rangeId) + bodyFatCombinedCard(rangeId) + bodyFatV2Card();
+    var cards = metricChartCard('height', rangeId) + metricChartCard('bmi', rangeId) + metricChartCard('waist', rangeId) + bodyFatV2Card(rangeId);
     return '<section class="section" aria-labelledby="bodyMetricsTitle" id="bodyMetricsSection">' +
       '<div class="section-heading"><div><p class="eyebrow">BODY CURVES</p><h2 id="bodyMetricsTitle">' + K.t('身体指标曲线') + '</h2></div></div>' +
       cards +
-      '<p class="disclaimer">' + K.t('实心点为手动记录，小点与连线为动态估算；BMI 和三种体脂率估算仅作日常参考，不能替代专业医疗建议。') + '</p>' +
     '</section>';
   }
 

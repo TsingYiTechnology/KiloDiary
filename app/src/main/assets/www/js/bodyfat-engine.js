@@ -519,6 +519,7 @@
     var order = ['insufficient', 'low', 'moderate', 'high'];
     return order[Math.min(order.indexOf(a) < 0 ? 0 : order.indexOf(a), order.indexOf(b) < 0 ? 0 : order.indexOf(b))];
   }
+  function freshnessRank(g) { return g === 'high' ? 3 : g === 'moderate' ? 2 : g === 'low' ? 1 : 0; }
   function buildConfidence(result, formulaId, inputs, age, calibration, flags, sampling) {
     var available = formulaId ? availabilityFromInputs(inputs, formulaId, age, result.sex) : { level: 'D', missing: [], estimated: [] };
     var completeness = 'insufficient';
@@ -540,9 +541,26 @@
     var calibrationQuality = calibration && calibration.global_enabled ? (calibration.consistency && calibration.consistency.normalized_mad != null && calibration.consistency.normalized_mad <= 1.5 ? 'high' : 'moderate') : 'insufficient';
     var overall = 'high';
     [completeness, fresh, quality, applicability].forEach(function (g) { overall = gradeMin(overall, g); });
+    if (formulaId) overall = gradeMin(overall, sampling || 'low');
     if (!calibration || !calibration.global_enabled) overall = gradeMin(overall, 'moderate');
+    else overall = gradeMin(overall, calibrationQuality);
     if (available.estimated.length && available.estimated.some(function (m) { return inputs[m].source === 'carried_forward'; })) overall = gradeMin(overall, 'low');
     if (!result.estimated) overall = 'insufficient';
+    var hints = [];
+    if (completeness === 'insufficient') hints.push('complete_missing_required_inputs');
+    else if (completeness === 'moderate') hints.push('measure_required_inputs_on_target_day');
+    if (fresh !== 'high' && freshnessRank(fresh) < freshnessRank('high')) hints.push('add_more_recent_measurements');
+    if (sampling && sampling !== 'high') hints.push('measure_the_required_metrics_more_often_in_the_last_30_days');
+    if (quality !== 'high') hints.push('review_quality_flags_and_measurement_conditions');
+    if (applicability === 'moderate') hints.push('youth_or_transition_formula_needs_external_validation');
+    if (!calibration || !calibration.global_enabled) {
+      if (!calibration || !calibration.reference_count || calibration.reference_count < PARAMS.calibration.minimumReferenceDates) hints.push('add_at_least_three_reference_dates_in_same_formula_and_context');
+      else hints.push('use_consistent_references_same_conditions_and_formula');
+    } else {
+      if (calibrationQuality !== 'high') hints.push('reduce_reference_bias_variation_for_better_calibration_confidence');
+      if (!calibration.local_enabled) hints.push('add_more_reference_dates_for_local_adjustment');
+    }
+    hints = Array.from(new Set(hints));
     var notes = ['population_formula_is_not_a_personal_accuracy_guarantee', 'no_calibrated_personal_prediction_interval'];
     if (formulaId === 'transition_17') notes.push('age_transition_is_engineering_smoothing_not_validated_physiology');
     if (formulaId === 'rfmp_12_14' || formulaId === 'rfm_15_17') notes.push('youth_formula_external_validation_required');
@@ -552,7 +570,7 @@
     if (flags.some(function (f) { return f.type === 'large_change' || f.type === 'within_day_dispersion'; })) notes.push('recent_measurement_variability_may_not_reflect_body_fat');
     return { level: overall, data_completeness: completeness, data_freshness: fresh, data_quality: quality,
       formula_applicability: applicability, calibration_quality: calibrationQuality,
-      sampling_quality: sampling || 'unknown', uncertainty_notes: notes };
+      sampling_quality: sampling || 'unknown', uncertainty_notes: notes, improvement_hints: hints };
   }
 
   function chooseCalibrationContext(candidates, requested) {
@@ -602,7 +620,7 @@
       inputs: { height: emptyInput(), waist: emptyInput(), weight: emptyInput() },
       time_series: { daily_aggregation: 'median', trend_method: 'theil_sen_window_robust_median', used_extrapolation: false },
       calibration: { global_enabled: false, local_enabled: false, reference_count: 0, global_adjustment: 0, local_adjustment: 0 },
-      confidence: { level: 'insufficient', data_completeness: 'insufficient', data_freshness: 'insufficient', data_quality: 'insufficient', formula_applicability: 'insufficient', calibration_quality: 'insufficient', uncertainty_notes: [] },
+      confidence: { level: 'insufficient', data_completeness: 'insufficient', data_freshness: 'insufficient', data_quality: 'insufficient', formula_applicability: 'insufficient', calibration_quality: 'insufficient', uncertainty_notes: [], improvement_hints: [] },
       warnings: [], used_record_ids: [], quality_flags: [], algorithm_version_map: { estimator: VERSION, formulas: FORMULA_VERSION, parameters: PARAM_VERSION, source: 'local-only' }
     };
     if (!atDate) return refusal(base, 'invalid_target_date', ['invalid_estimated_at']);
@@ -668,7 +686,7 @@
       else {
         var rawDelta = weightedMedian(deltas);
         calibration.global_adjustment = round(clamp(rawDelta, -PARAMS.calibration.globalClamp, PARAMS.calibration.globalClamp), 4);
-        calibration.global_clamped = rawDelta !== calibration.global_adjustment;
+        calibration.global_clamped = Math.abs(rawDelta) > PARAMS.calibration.globalClamp;
         calibration.global_enabled = true;
         calibration.reference_ids = contextRefs.map(function (c) { return c.id; });
         // 局部残差必须基于已经过全局偏移后的结果重新计算，不能重复补偿同一偏差。
@@ -718,9 +736,13 @@
     base.used_record_ids = Array.from(new Set(ri.used_ids));
     base.time_series = {
       sampling_quality: (function () {
-        if (!daily.weight.length) return 'low';
-        var recent = daily.weight.filter(function (d) { return dayNum(d.date) >= dayNum(atDate) - 29 && dayNum(d.date) <= dayNum(atDate); });
-        return recent.length >= 10 ? 'high' : recent.length >= 4 ? 'moderate' : 'low';
+        var requiredMetrics = requiredInputs(formulaId, sex).filter(function (m) { return METRICS.indexOf(m) >= 0; });
+        if (!requiredMetrics.length) return 'low';
+        var recentCounts = requiredMetrics.map(function (m) {
+          return (daily[m] || []).filter(function (d) { return dayNum(d.date) >= dayNum(atDate) - 29 && dayNum(d.date) <= dayNum(atDate); }).length;
+        });
+        var least = Math.min.apply(null, recentCounts);
+        return least >= 8 ? 'high' : least >= 4 ? 'moderate' : 'low';
       })(),
       daily_aggregation: 'median', trend_method: 'theil_sen_window_robust_median',
       used_extrapolation: ['trend_extrapolation', 'carried_forward', 'profile_baseline'].some(function (s) { return ['height', 'waist', 'weight'].some(function (m) { return inputs[m].source === s; }); }),
