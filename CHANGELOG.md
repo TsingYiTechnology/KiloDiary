@@ -2,13 +2,13 @@
 
 本文件记录 KiloDiary 的重要变更。日期使用 Asia/Shanghai 本地日期。
 
-## [Unreleased] - 2026-12-29
+## [1.2.0] - 2026-12-29
 
-**状态：功能分支上的未发布工作，不改版本号；是否发布新版本须由所有者明确确认。**
+**状态：功能分支上的未发布版本，versionName 1.2.0 / versionCode 4 已由所有者确认设定；尚未打 tag 或创建 GitHub Release，是否发布须由所有者明确确认。**
 
 ### 新增
 
-- **体脂率算法 v2（离线、轻量、个体校准、异步时序）**：新增纯算法模块 `bodyfat-engine.js` 与浏览器 `#bodyFatV2Card` 新版估算卡。新版卡包含按日重放的 v2 曲线（仅用各目标日期及之前数据）、实心实测参考点、小点 v2 估算、数据点 `data-confidence` 和输入来源标签。每次估算输出 formula_id、algorithm_version / formula_version / parameter_version / parameter_hash、输入值及来源时间、缺失推算标记、校准状态、可信度等级、警告与使用的原始事件 id。
+- **体脂率算法 v2（离线、轻量、个体校准、异步时序）**：新增纯算法模块 `bodyfat-engine.js` 与浏览器「体脂率估算」卡。卡片含连续曲线（逐点优先实际因果估算，缺输入的日期用与其他指标曲线一致的线性插值输入补齐展示；不写回账本，不改变 estimate/backtest 的禁止未来泄漏）、实测参考点、小点估算与 `data-confidence`。每次估算输出 formula_id、algorithm_version / formula_version / parameter_version / parameter_hash、输入值及来源时间、缺失推算标记、校准状态、可信度等级、警告与使用的原始事件 id。
 - **不可变测量账本**：独立 localStorage 账本保存 measurement / correction / retraction / flag 只追加事件；每次测量含指标、原值、日期、可选时间、measuredAt、来源、录入方式、质量、备注、recordId。旧 records 自动逐指标迁移（legacy_daily_record）；修改/删除旧记录改为追加修订/撤回，不覆盖旧值；独立状态令牌防止重置状态后串用旧账本。备份 schema 2 增加可选 measurements，旧备份自动迁移。
 - **同日多次测量**：记录编辑态新增「再测一次」空白追加表单，只追加账本测量，不改当日旧记录投影；估算采用每天相同指标的中位数作为日代表值，同时保留均值、最小/最大、MAD、首次/末次时间、有效/异常数与原始 ids。日记录依旧每天一条用于既有界面显示。
 - **三层时序**：逐指标独立日统计与 7/30/90 天窗口（中位数、变化量/率、Theil–Sen 斜率、MAD、有效日期、覆盖、reliable）；派生 BMI、WHtR、腰围体重比、体重/腰围联合变化模式（仅描述，不换算成体脂变化值）。
@@ -22,16 +22,17 @@
 
 - **移除趋势页旧四线体脂卡**：旧版三公式曲线（含双向补点）不再渲染，旧 main 卡与旧曲线计算调用已删除；趋势页只显示 `#bodyFatV2Chart` 新版 v2 曲线。旧三公式的 K.bodyFatFromValues / K.estimateBodyFat 函数仍原样保留，仅作 API 兼容，不参与新版估算。
 - 旧三公式及 K.bodyFatFromValues / K.estimateBodyFat 不改，旧记录、旧备份字段与 schema 2 兼容；新增测量账本单独存储，不改变紧凑 v2 日记录结构。
-- **移除趋势页每个指标卡下方的小字**：身高/BMI/腰围/新版体脂卡的 `metric-card-note` 说明、体脂质量提醒小字与 section 免责声明均不再显示；曲线、可信度、输入来源标签和 legend 保留。
-- App versionName/versionCode 保持 1.1.0 / 3，未创建新 tag/Release；已发布 v1.1.0 的 APK 哈希不变。本轮改动只在功能分支，不取代任何已发布产物。
+- **移除小字与旧命名**：删除所有趋势指标卡下方说明、体脂卡的旧 `fat-note`、BMI 卡说明、section 免责声明、v2 图例（新版估算曲线/体脂实测参考点）以及「身高 · 实测」「腰围 · 推算」这类输入 pills；标题从「新版体脂估算」改为「体脂率估算」，删除「异步时序 v2」和可见的「新版/推算」字样。
+- **体脂估算成为主显示**：趋势页顶部「身体指标」的体脂率卡（`.fat-card`）和首页「身体数据」体脂卡（`[data-bodyfat-source]`）优先显示 `K.bodyFatAssessment(today)` 的 v2 估算值与可信度；没有可用估算时回退显示手动体脂记录。趋势曲线中当天实际估算存在时使用它，保证最新点与摘要一致。
+- versionName / versionCode 按所有者确认更新为 **1.2.0 / 4**；未创建新 tag/Release；已发布 v1.1.0 的 APK 哈希不变。本轮改动只在功能分支，不取代任何已发布产物。
 
 ### 测试
 
 - `node scripts/bodyfat-engine-test.mjs`：**133 项纯算法测试**全通过（新增 8 项：单日完整实测不再标中等、采样密度提示、high 必须同时满足高频采样和一致校准、采样提示消失、置信度口径、global_clamped 浮点误报修复）。
-- `node scripts/bodyfat-integration-e2e.mjs`：**41 项真实 Edge 浏览器集成测试**全通过（新增 v2 单点/15 日期连续曲线、旧卡不存在、小字不存在、可信度 moderate→high 证据链：15 个近期测量日与 4 个一致参考点；原有旧记录迁移、保存/修订、同日再测 UI、刷新持久化、备份、英文界面、状态隔离等均保留）。
-- 原有七组浏览器 E2E 全量回归 251 + 41 + 108 + 97 + 33 + **44** + 64 = **638** 全通过（metrics 改写旧四线卡断言为 v2-only）；加上 133 纯算法 + 41 浏览器集成，共 **812 项**通过。无未捕获异常/console error。Android 模拟器 E2E 本轮未重跑。
+- `node scripts/bodyfat-integration-e2e.mjs`：**42 项真实 Edge 浏览器集成测试**全通过（新增：37 个历史体重日 + 单个腰围/身高输入也能连成 21 点/1 条线的 v2 插值补点曲线；顶部体脂卡和首页体脂率都显示 v2 的 23.7；新版/异步时序 v2/推算与 legend/pills 等标签消失；可信度 low→moderate→high 证据链）。
+- 原有七组浏览器 E2E 全量回归 251 + 41 + 108 + 97 + 33 + **47** + 64 = **641** 全通过（metrics 改写旧四线卡断言为 v2-only，并新增插值 v2 连续曲线/摘要采用估算/标签清除断言）；加上 133 纯算法 + 42 浏览器集成，共 **816 项**通过。无未捕获异常/console error。Android 模拟器 E2E 本轮未重跑。
 - 详细设计、参数、API、验证和科学局限见 [docs/BODY_FAT_ALGORITHM.md](docs/BODY_FAT_ALGORITHM.md)。
-- clean 构建验证通过：本地算法预览 APK 124,371 字节，SHA-256 93E8507E8733C97995E65BE475B74E2599A59A1C53F39223495466A0366157C0；apksigner v2/v3 通过。预览仅存 .work，未作 GitHub 资产；dist 中已发布 v1.1.0 官方 APK 保持原哈希 718740…，版本号未改。
+- clean 构建验证通过：本地算法预览 APK 124,370 字节，SHA-256 346EDD34381FE3D487C8C1D6AC538D9255DB0083857611C2C1C699CB85F47284；apksigner v2/v3 通过。预览仅存 .work，未作 GitHub 资产；dist 中已发布 v1.1.0 官方 APK 保持原哈希 718740…；功能分支 build 为 1.2.0 / versionCode 4，尚未发布。
 
 ### 已知边界
 

@@ -1,6 +1,6 @@
 # KiloDiary 体脂估算算法 v2
 
-状态：已在 main 的后续功能分支实现，未发布新版本、未修改 versionName / versionCode。算法版本为 kilo-bodyfat-2.0.0，公式族版本为 kilo-bf-formulas-2.0.0，参数集版本为 kilo-bf-params-2026-12-29-a（参数指纹见运行时 PARAM_HASH）。旧三公式函数原样保留以兼容旧 API；旧四线曲线已从趋势页移除，新版只显示 v2 曲线。本版同时收紧了可信度口径并移除各指标卡下方小字。
+状态：已在 main 的后续功能分支实现；按所有者确认设定 versionName 1.2.0 / versionCode 4，但尚未发布、未创建 tag/Release。算法版本为 kilo-bodyfat-2.0.0，公式族版本为 kilo-bf-formulas-2.0.0，参数集版本为 kilo-bf-params-2026-12-29-a（参数指纹见运行时 PARAM_HASH）。旧三公式函数原样保留以兼容旧 API；旧四线曲线已从趋势页移除，新版只显示 v2 曲线。本版同时收紧了可信度口径并移除各指标卡下方小字。
 
 注意：本文所有阈值和权重是工程初值，用于回测与进一步研究，不是医学标准或已获临床验证的个人预测规则。
 
@@ -10,7 +10,7 @@
 - 原 state.records 是「每天一条、同日覆盖、编辑可变」的日记录；bodyFat、BMI、身高、腰围混在同一条里。它不能满足独立指标时间戳、同日多测、原始记录不可变。
 - 原体脂实现只有 K.bodyFatFromValues 的三种 v1 公式：BMI 换算法、腰围法、腰围瘦身公式。原仓库和分支中没有需求列出的 rfmp_12_14 / rfm_15_17 / transition_17 / adult_male / adult_female 标识或实现，因此本轮将其作为新的公式族实现，未冒称它们是旧代码。
 - 原趋势页用全部记录做双向插值补点，没有未来数据边界、个体校准、可信度或算法版本。
-- 原「体脂率曲线与估算」卡（bodyFatEstimateCard）与旧三公式/手动四条曲线已从趋势页删除。页面只保留新版「新版体脂估算」卡（bodyFatV2Card）：`#bodyFatV2Chart` 按日重放 v2 估算（仅用各目标日及以前的数据），实心点为实测体脂参考，小点为 v2 估算，数据点带 data-confidence / data-formula / data-input-state。旧 bodyfatInputSeries / bodyFatEstimateSeries / bodyFatCombinedCard 不再存在。所有趋势指标卡下方的小字说明、体脂质量提醒和 section 免责声明已移除。
+- 原「体脂率曲线与估算」卡（bodyFatEstimateCard）与旧三公式/手动四条曲线已从趋势页删除。页面只保留「体脂率估算」卡（`#bodyFatV2Card`），不再显示「新版体脂估算」「异步时序 v2」、身高/腰围/体重输入 source pills、legend 与底部小字。`#bodyFatV2Chart` 显示连续 v2 曲线：逐点优先采用实际因果 estimate 结果；某日期实际输入不足时，为与身高/BMI/腰围曲线保持同样的连续视觉，使用这三项指标的插值输入（与其他曲线相同的 interpolatedValue）调用同一公式/评估逻辑补点。补点事件仅在临时数组中，不写入 K.measurements，不用于当前摘要的 confidence 或 backtest；返回点的 confidence 仍取实际因果评估（无实际评估则 insufficient），inputState=interpolated_display。API estimate/backtest 仍禁止未来泄漏。旧 bodyfatInputSeries / bodyFatEstimateSeries / bodyFatCombinedCard 已删除。
 
 ## 2. 三层数据
 
@@ -124,15 +124,15 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 - estimate({events, profile, at, references, options})，options 可含 calibrate:false、calibrationContext
 - backtest({events, profile, references})、compareBacktests(a,b)、detectQuality(...)
 
-应用接入：K.measurements 是账本事件数组；K.bodyFatReferences() 从日记录的 manual bodyFat 生成 reported 参考点；K.bodyFatAssessment(atDate) 调用 estimate；K.appendRecordMeasurements(record) / K.syncRecordMeasurements(record,before) / K.retractRecordMeasurements(id) 负责任日记录到账本的追加修订。trend.js 的 #bodyFatV2Card 显示当前日期的 estimated、可信度、各输入 source、校准参考数与 #bodyFatV2Chart 的 v2 曲线；曲线按日期循环调用 estimate，每个历史日期只使用该日期及之前的数据，遇无估算的日期断线。没有足够数据时显示拒绝估算，不显示假数字。所有趋势指标卡下方的小字已移除；可作为无障碍标签的 aria 仍保留。
+应用接入：K.measurements 是账本事件数组；K.bodyFatReferences() 从日记录的 manual bodyFat 生成 reported 参考点；K.bodyFatAssessment(atDate) 调用严格因果 estimate；K.appendRecordMeasurements(record) / K.syncRecordMeasurements(record,before) / K.retractRecordMeasurements(id) 负责任人日记录到账本的追加修订。trend.js 的 `#bodyFatV2Card` 显示体脂率估算：当天的严格评估、可信度、校准参考数与连续 `#bodyFatV2Chart`；趋势顶部身体指标体脂卡和 today 首页身体数据体脂率都优先用 K.bodyFatAssessment(today) 的估算（`data-fat-source="estimate"` / `[data-bodyfat-source="estimate"]`），没有可用估算时才回退手动体脂（manual）。曲线逐点优先采用实际因果评估，缺失日期以 `bodyFatV2DisplayEvents` 用现有 interpolatedValue 补点（只用于展示，不写回账本）。没有足够数据时显示拒绝估算，不显示假数字。所有指标卡的小字、fat-note、bmi-note、legend 与输入来源 pills 已移除；无障碍 aria 保留。
 
 ## 9. 验证与复现
 
 - node scripts/bodyfat-engine-test.mjs：**133 项**，公式边界/年龄修正/17–18 过渡、账本不可变、三指标异步、同日中位数/离群、独立时效、受控外推、7/30/90 窗口、派生特征、校准条件/高频权重/局部 PCHIP/衰减、参考点硬约束/上下文隔离、防未来泄漏、滚动回测、质量与版本契约；以及采样只计公式必需指标、单日 low 不虚高、无校准封顶 moderate、采样+校准一致才 high、hints 完整、global_clamped 不因浮点误报。
-- node scripts/bodyfat-integration-e2e.mjs：**41 项**，真实浏览器：旧记录迁移、独立存储备份、记录面板保存/编辑写入账本修订、同日再测 UI、旧卡消失、无卡片小字、新版卡显示 #bodyFatV2Chart 的15个日期点/1条线、4个实心实测参考点、单日 low → 15日 moderate → 四参考点后 high 的证据链、持久化、备份校验、英文 UI 无中文、状态令牌隔离、无 console 异常；另验证主记录再编辑不会误改同日额外测量、删除只追加 retraction 且撤销恢复全部四个 active 测量。
-- 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 **44**（旧四线断言改写为 v2-only）、反馈 64 = **638**；加 133 纯算法 + 41 集成 = **812 项**通过。无未捕获异常/console error。
+- node scripts/bodyfat-integration-e2e.mjs：**42 项**，真实浏览器：旧记录迁移、独立存储备份、记录面板保存/编辑写入账本修订、同日再测 UI、旧卡消失、无卡片小字/legend/pills/新版异步时序推算标签、纯标题为「体脂率估算」、顶部体脂卡与首页体脂率显示 v2 的 23.7、数据点结构固定、15日连续曲线与4参考点、可信度从 low→moderate→high 的证据链、持久化、备份校验、英文 UI 无中文、状态令牌隔离、无 console 异常。
+- 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 **47**（新断言：37 个历史体重日+单个腰围/身高输入形成 21 点/1线连续 v2 曲线；顶部摘要改用估算；可见标签/小字消失）、反馈 64 = **641**；加 133 纯算法 + 42 集成 = **816 项**通过。无未捕获异常/console error。
 - 运行环境：Node 26；浏览器 Edge headless CDP :9222，本地 service 8765。Android 模拟器 E2E 本轮未重跑。
-- clean 构建成功：本轮算法预览 APK 为 124,371 字节，SHA-256 93E8507E8733C97995E65BE475B74E2599A59A1C53F39223495466A0366157C0（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未改版本号、未发布。
+- clean 构建成功：本轮算法预览 APK 为 124,370 字节，SHA-256 346EDD34381FE3D487C8C1D6AC538D9255DB0083857611C2C1C699CB85F47284（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建目标版本为 1.2.0 / versionCode 4；构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未发布。
 
 ## 10. 科学局限与已知边界
 
@@ -147,9 +147,9 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 9. 缺少适用公式时拒绝或给 insufficient；女性成人缺体重不启用 base2-only 替代，不通过 BMI 反推腰围。
 10. 不确定性信息不足以支持精确区间时只给定性等级/notes，不输出虚假 CI。
 11. 当前质量阈值、时效上限、衰减常数、漂移上限是集中配置的工程初值（PARAMS），后续应通过真实回测校准，不能视为医学标准。
-12. 旧 v1 四线卡与旧曲线已从界面删除，旧三公式只保留函数层 API 兼容。新版 v2 曲线逐日重放且不读取目标日之后的数据；回测与 estimate 校验该边界。用户实际设备数据没有完整验证集，不能声称已提升真实准确度。
+12. 旧 v1 四线卡与旧曲线已从界面删除，旧三公式只保留函数层 API 兼容。API estimate/backtest 逐日严格因果、不读取目标日之后的数据；图表为与其他曲线一致而使用的插值补点仅用于展示（不写回账本、不作为校准可信度证据）。顶部/首页展示可用实际估算时优先该值，否则回退手动记录。用户实际设备数据没有完整验证集，不能声称已提升真实准确度。
 13. 参考点来自手工体脂记录（reported），并非所有都是实验室 / DEXA 级别的「可靠实测」；用户可以自行用 context 区隔多种设备/方法，目前 UI 默认单一上下文。
-14. 应用版本号未变（1.1.0 / versionCode 3），本轮算法升级尚未经所有者确认发布新版本或 tag。
+14. 应用版本号已按所有者确认从 1.1.0 / versionCode 3 调整为 1.2.0 / versionCode 4；尚未发布、未创建 tag/Release。
 15. 可信度等级高不等于医学诊断或个人准确度保证；它只表示当前工程规则下数据较完整、较新、较密且校准证据一致。仍未产生有统计依据的个人预测区间。
 
 ## 11. 参数集中配置（摘要）
