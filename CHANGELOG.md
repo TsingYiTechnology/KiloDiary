@@ -15,7 +15,7 @@
 - **公式族（新的 v2 公式按需求实现）**：`rfmp_12_14`、`rfm_15_17`、17–18 连续工程过渡 `transition_17`、`adult_male`、`adult_female`。年龄按出生日期与测量日期计算完整年+年内分数；成人年龄修正仅用于成人公式及过渡的成人部分；女性成人/过渡缺体重拒绝估算（不单独拿 base2），不通过 BMI 反推腰围。
 - **异步对齐与受控推算**：每项输入分别取目标日期之前的数据，记录 age_days、时效、方法、是否推算；仅向前推算，体重/腰围/身高分别采用不同时效上限；趋势外推有指数阻尼、日漂移上限与最大天数，过期拒绝。推算始终 estimated=true，绝不冒充实测；历史估值不受之后记录影响。
 - **个体校准**：参考点按 context、日日期和公式族隔离；先同日中位数聚合为日期单位，再以 90 天半衰期加权中位数计算全局偏差。启用门槛：≥3 参考日期、≥75% 偏差方向一致、归一化 MAD≤3 个百分点、全局截幅 ±5。全局后在残差上重新计算局部偏差，用 PCHIP 在参考点间插值，外侧 35 天 tau 指数衰减。参考点原值硬约束（>10pp 只警告），目标参考点不参与自身校准。
-- **可信度与质量**：返回总体 level 及 data_completeness / data_freshness / data_quality / formula_applicability / calibration_quality / sampling_quality 与 uncertainty_notes；总体等级同时受采样密度和校准质量约束（无校准最高只到中等；高需当前必需指标近 30 天至少 8 个测量日、完整实测与一致校准证据）。新增 `confidence.improvement_hints` 可操作建议码（补必需输入、当天实测、增加近期测量、检查质量标记、补 3 个以上一致参考日期、降低偏差波动等）。sampling_quality 只按当前公式必需指标计算，不因无用的体重记录抬高。不生成无依据的个人置信区间。质量标记包括同日离散、短时大变化、身高突变、疑似重复和 suspect 状态；只追加 flag，不删除原始测量。
+- **可信度与质量**：返回总体 level 及 data_completeness / data_freshness / data_quality / formula_applicability / calibration_quality / sampling_quality 与 uncertainty_notes；总体等级同时受采样密度和校准质量约束（无校准最高只到中等；高需当前除身高外的必需指标近 30 天至少 8 个测量日、完整实测与一致校准证据）。身高是公式必需输入（缺失仍拒绝估算），但不计入可信度：completeness / freshness / quality / sampling_quality / improvement_hints 只看其余必需指标，身高的新旧、采样频次、补全或相关质量标记不再拉低总体 level。新增 `confidence.improvement_hints` 可操作建议码（补必需输入、当天实测、增加近期测量、检查质量标记、补 3 个以上一致参考日期、降低偏差波动等）。sampling_quality 只按当前公式除身高外的必需指标计算，不因身高或成男不需要的体重记录抬高。不生成无依据的个人置信区间。质量标记包括同日离散、短时大变化、身高突变、疑似重复和 suspect 状态；只追加 flag，不删除原始测量。
 - **回放/回测工具**：`backtest()` 按参考日期滚动起点，只用严格更早的参考点进行校准；输出 all / before_calibration / after_calibration 的 MAE、RMSE、mean_bias、n，按 formula/input_state/age_band/freshness/sampling 分组，以及每行实际/预测/原始误差。空样本返回 null，不伪造准确度。
 
 ### 变更
@@ -23,16 +23,17 @@
 - **移除趋势页旧四线体脂卡**：旧版三公式曲线（含双向补点）不再渲染，旧 main 卡与旧曲线计算调用已删除；趋势页只显示 `#bodyFatV2Chart` 新版 v2 曲线。旧三公式的 K.bodyFatFromValues / K.estimateBodyFat 函数仍原样保留，仅作 API 兼容，不参与新版估算。
 - 旧三公式及 K.bodyFatFromValues / K.estimateBodyFat 不改，旧记录、旧备份字段与 schema 2 兼容；新增测量账本单独存储，不改变紧凑 v2 日记录结构。
 - **移除小字与旧命名**：删除所有趋势指标卡下方说明、体脂卡的旧 `fat-note`、BMI 卡说明、section 免责声明、v2 图例（新版估算曲线/体脂实测参考点）以及「身高 · 实测」「腰围 · 推算」这类输入 pills；标题从「新版体脂估算」改为「体脂率估算」，删除「异步时序 v2」和可见的「新版/推算」字样。
+- **体脂可信度不再受身高影响**：身高仍参与公式计算（缺失或不稳定时仍会无法估算），但可信度评级只看当前公式其余必需指标（成年男性仅腰围；成年女性腰围+体重）。身高只有一条旧记录、近期少测或被标 suspect，均不再使 data_completeness / data_freshness / data_quality / sampling_quality 与总体 level 降级；相关质量标记仍保留在 quality_flags/warnings。顺带修正 suspect 标记会错误复制到其他指标 flags 的问题。
 - **体脂估算成为主显示**：趋势页顶部「身体指标」的体脂率卡（`.fat-card`）和首页「身体数据」体脂卡（`[data-bodyfat-source]`）优先显示 `K.bodyFatAssessment(today)` 的 v2 估算值与可信度；没有可用估算时回退显示手动体脂记录。趋势曲线中当天实际估算存在时使用它，保证最新点与摘要一致。
 - versionName / versionCode 按所有者确认更新为 **1.2.0 / 4**；未创建新 tag/Release；已发布 v1.1.0 的 APK 哈希不变。本轮改动只在功能分支，不取代任何已发布产物。
 
 ### 测试
 
-- `node scripts/bodyfat-engine-test.mjs`：**133 项纯算法测试**全通过（新增 8 项：单日完整实测不再标中等、采样密度提示、high 必须同时满足高频采样和一致校准、采样提示消失、置信度口径、global_clamped 浮点误报修复）。
+- `node scripts/bodyfat-engine-test.mjs`：**137 项纯算法测试**全通过（包含此前 8 项可信度断言，以及本次新增 4 项：旧且少的 carried_forward 身高不降低任何维度或 leave hint、可疑身高不再降低 data_quality、可疑腰围仍会降低可信度、缺少身高仍不估算）。
 - `node scripts/bodyfat-integration-e2e.mjs`：**42 项真实 Edge 浏览器集成测试**全通过（新增：37 个历史体重日 + 单个腰围/身高输入也能连成 21 点/1 条线的 v2 插值补点曲线；顶部体脂卡和首页体脂率都显示 v2 的 23.7；新版/异步时序 v2/推算与 legend/pills 等标签消失；可信度 low→moderate→high 证据链）。
-- 原有七组浏览器 E2E 全量回归 251 + 41 + 108 + 97 + 33 + **47** + 64 = **641** 全通过（metrics 改写旧四线卡断言为 v2-only，并新增插值 v2 连续曲线/摘要采用估算/标签清除断言）；加上 133 纯算法 + 42 浏览器集成，共 **816 项**通过。无未捕获异常/console error。Android 模拟器 E2E 本轮未重跑。
+- 原有七组浏览器 E2E 全量回归 251 + 41 + 108 + 97 + 33 + **47** + 64 = **641** 全通过（metrics 改写旧四线卡断言为 v2-only，并新增插值 v2 连续曲线/摘要采用估算/标签清除断言）；加上 137 纯算法 + 42 浏览器集成，共 **820 项**通过。无未捕获异常/console error。Android 模拟器 E2E 本轮未重跑。
 - 详细设计、参数、API、验证和科学局限见 [docs/BODY_FAT_ALGORITHM.md](docs/BODY_FAT_ALGORITHM.md)。
-- clean 构建验证通过：本地算法预览 APK 124,370 字节，SHA-256 346EDD34381FE3D487C8C1D6AC538D9255DB0083857611C2C1C699CB85F47284；apksigner v2/v3 通过。预览仅存 .work，未作 GitHub 资产；dist 中已发布 v1.1.0 官方 APK 保持原哈希 718740…；功能分支 build 为 1.2.0 / versionCode 4，尚未发布。
+- clean 构建验证通过：本地算法预览 APK 124,370 字节，SHA-256 4E1B7F9D11207CAE9D46D44CB8DFDC128BC08FACC933BCBB223AE2D98D854388；apksigner v2/v3 通过。预览仅存 .work，未作 GitHub 资产；dist 中已发布 v1.1.0 官方 APK 保持原哈希 718740…；功能分支 build 为 1.2.0 / versionCode 4，尚未发布。
 
 ### 已知边界
 

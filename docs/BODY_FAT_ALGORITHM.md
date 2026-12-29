@@ -92,18 +92,18 @@ metric 仅允许 height / waist / weight；value 验证：体重 30–300 kg、�
 
 estimate 返回 confidence：level、data_completeness、data_freshness、data_quality、formula_applicability、calibration_quality、sampling_quality、uncertainty_notes、improvement_hints；不生成个人 CI，不用公式 RMSE 冒充个体预测区间。没有足够统计依据时只给定性等级和 notes。
 
-总体 level 是严格合成，不是宣传性评分。先取 completeness、freshness、quality、applicability、sampling_quality 的最低档；未启用全局校准时总体最高只到 moderate-lower cap（cap moderate）；启用全局校准后还会同时受 calibration_quality 限制；存在 carried_forward 推算时最高只到 low；任何输入缺失或 formula 不适用时 insufficient。
+总体 level 是严格合成，不是宣传性评分。先取 completeness、freshness、quality、applicability、sampling_quality 的最低档；未启用全局校准时总体最高只到 moderate-lower cap（cap moderate）；启用全局校准后还会同时受 calibration_quality 限制；存在 carried_forward 推算时最高只到 low；任何输入缺失或 formula 不适用时 insufficient。**身高仍是公式必需输入，缺失或不可用时不给出估算，但不参加可信度评分**：completeness、freshness、quality、sampling_quality 和 improvement_hints 只看当前公式除身高外的必需指标（成年男性仅腰围；成年女性腰围+体重；12–18 岁看腰围，女性过渡年龄另看体重）。身高旧、采样少、来自补全或带质量标记都不再拉低总体 level；相关质量标记仍保留在 quality_flags/warnings。
 
-- completeness：必需输入当天实测为 high，存在推算为 moderate，缺必需输入为 insufficient。
-- freshness：取当前公式所有必需指标中最低的时效等级；过期不补。
-- quality：有相关质量 flags 为 low；有 outlier_flagged/suspect 输入为 moderate；无异常为 high。
-- sampling_quality：只看当前公式实际必需的指标，在目标日前最近 30 天至少有 8 个不同测量日为 high、4–7 个为 moderate、更少为 low。成年男性公式不要求体重，因此体重记录再多也不能抬高其采样质量。
+- completeness：除身高外的必需输入均为实测为 high；其中存在补全/推算为 moderate；必需项缺失为 insufficient。身高来源不计入这一项。
+- freshness：取当前公式除身高外必需指标的时效等级最低档；身高不计入。
+- quality：有涉及非身高必需指标的质量 flags 为 low；这些输入的 quality 为 outlier_flagged/suspect 为 moderate；无相关异常为 high。身高质量 flags 不进入 confidence（仍在原始 quality_flags/warnings 中）。
+- sampling_quality：只看当前公式除身高外的必需指标，在目标日前最近 30 天至少有 8 个不同测量日为 high、4–7 个为 moderate、更少为 low。成年男性仅腰围参与；成年女性为腰围和体重；12–18 岁为腰围。身高与成男不需要的体重记录再多，也不能抬高采样质量。
 - calibration_quality：只有 global 启用才有意义；normalized MAD≤1.5 个百分点为 high，否则 moderate；未启用为 insufficient。
 - formula_applicability：成人公式 high，青少年及过渡年龄公式 moderate（无论数据多少都不能通过这条提高，需外部验证）。
 
 当前 `improvement_hints` 给界面/API 的代码包括：complete_missing_required_inputs、measure_required_inputs_on_target_day、add_more_recent_measurements、measure_the_required_metrics_more_often_in_the_last_30_days、review_quality_flags_and_measurement_conditions、add_at_least_three_reference_dates_in_same_formula_and_context、use_consistent_references_same_conditions_and_formula、reduce_reference_bias_variation_for_better_calibration_confidence、add_more_reference_dates_for_local_adjustment、youth_or_transition_formula_needs_external_validation。按用户最新要求，这些提示不在卡片下方显示，只作为引擎与后续 UI 可用的数据。
 
-实际把可信度提高到 high 的路径：当天实测公式全部必需指标；按指标时效维护近期记录（不把过期实测当当天）；近 30 天每个必需指标至少 8 个测量日；在同一公式年龄阶段、同一测量方式下至少有 3 个不同日期的体脂参考点，偏差方向≥75% 一致、归一化 MAD≤3、全局偏差在±5以内；如有至少2个局部参考点则局部也可用，且参考偏差归一化 MAD≤1.5 才能得到 high 的 calibration_quality；同时避免质量 flags。同日多测只算一个日期单位，不能靠同一天重复读数拉高 sampling 或校准。青少年/过渡公式的公式适用性仍只能是 moderate。
+实际把可信度提高到 high 的路径：当天实测公式除身高外的必需指标；按指标时效维护近期记录（不把过期实测当当天）；近 30 天每个参与评分的必需指标至少 8 个测量日；在同一公式年龄阶段、同一测量方式下至少有 3 个不同日期的体脂参考点，偏差方向≥75% 一致、归一化 MAD≤3、全局偏差在±5以内；如有至少2个局部参考点则局部也可用，且参考偏差归一化 MAD≤1.5 才能得到 high 的 calibration_quality；同时避免质量 flags。同日多测只算一个日期单位，不能靠同一天重复读数拉高 sampling 或校准。青少年/过渡公式的公式适用性仍只能是 moderate。
 
 指标质量检测 detectQuality 只标记不删除：同日离散（within_day_dispersion）、短时体重/腰围大变化、身高短时不合理变化、疑似重复录入、用户 suspect 标记。检测基于中位数/MAD/变化率/时间间隔，阈值是工程启发式，不应理解为原记录一定错误；真实波动、测量条件变化与录入错误不能仅凭偏离趋势区分。flags 包含 issue 与对应原始事件 ids。
 
@@ -128,11 +128,11 @@ estimate 返回 confidence：level、data_completeness、data_freshness、data_q
 
 ## 9. 验证与复现
 
-- node scripts/bodyfat-engine-test.mjs：**133 项**，公式边界/年龄修正/17–18 过渡、账本不可变、三指标异步、同日中位数/离群、独立时效、受控外推、7/30/90 窗口、派生特征、校准条件/高频权重/局部 PCHIP/衰减、参考点硬约束/上下文隔离、防未来泄漏、滚动回测、质量与版本契约；以及采样只计公式必需指标、单日 low 不虚高、无校准封顶 moderate、采样+校准一致才 high、hints 完整、global_clamped 不因浮点误报。
+- node scripts/bodyfat-engine-test.mjs：**137 项**，公式边界/年龄修正/17–18 过渡、账本不可变、三指标异步、同日中位数/离群、独立时效、受控外推、7/30/90 窗口、派生特征、校准条件/高频权重/局部 PCHIP/衰减、参考点硬约束/上下文隔离、防未来泄漏、滚动回测、质量与版本契约；以及采样只计公式除身高外必需指标、旧/少/可疑身高不拖低可信度、可疑腰围仍降低可信度、缺身高仍拒绝估算、单日 low 不虚高、无校准封顶 moderate、采样+校准一致才 high、hints 完整、global_clamped 不因浮点误报。
 - node scripts/bodyfat-integration-e2e.mjs：**42 项**，真实浏览器：旧记录迁移、独立存储备份、记录面板保存/编辑写入账本修订、同日再测 UI、旧卡消失、无卡片小字/legend/pills/新版异步时序推算标签、纯标题为「体脂率估算」、顶部体脂卡与首页体脂率显示 v2 的 23.7、数据点结构固定、15日连续曲线与4参考点、可信度从 low→moderate→high 的证据链、持久化、备份校验、英文 UI 无中文、状态令牌隔离、无 console 异常。
-- 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 **47**（新断言：37 个历史体重日+单个腰围/身高输入形成 21 点/1线连续 v2 曲线；顶部摘要改用估算；可见标签/小字消失）、反馈 64 = **641**；加 133 纯算法 + 42 集成 = **816 项**通过。无未捕获异常/console error。
+- 原有七组浏览器 E2E 全部回归：e2e 251、clean 41、双语 108、新功能 97、精度 33、多指标 **47**（新断言：37 个历史体重日+单个腰围/身高输入形成 21 点/1线连续 v2 曲线；顶部摘要改用估算；可见标签/小字消失）、反馈 64 = **641**；加 137 纯算法 + 42 集成 = **820 项**通过。无未捕获异常/console error。
 - 运行环境：Node 26；浏览器 Edge headless CDP :9222，本地 service 8765。Android 模拟器 E2E 本轮未重跑。
-- clean 构建成功：本轮算法预览 APK 为 124,370 字节，SHA-256 346EDD34381FE3D487C8C1D6AC538D9255DB0083857611C2C1C699CB85F47284（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建目标版本为 1.2.0 / versionCode 4；构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未发布。
+- clean 构建成功：本轮算法预览 APK 为 124,370 字节，SHA-256 4E1B7F9D11207CAE9D46D44CB8DFDC128BC08FACC933BCBB223AE2D98D854388（v2 签名/ v3 签名校验通过；仅本地 .work 预览，不是 Release 资产）。构建目标版本为 1.2.0 / versionCode 4；构建后已恢复 dist 中已发布的 v1.1.0 官方 APK（SHA-256 718740…），未发布。
 
 ## 10. 科学局限与已知边界
 
